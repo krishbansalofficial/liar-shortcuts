@@ -30,6 +30,21 @@ The 14-day window is November 18–December 1, 2026. Prioritize a complete, defe
 ## Ownership: four independent workstreams
 Each person owns their workstream end-to-end, including implementation, tests, documentation, and direct commits to `main`. **Krish is not the default integrator, tester, or project manager for everybody else's work.** Each owner must deliver working code, verify it, commit it, and write a concise handoff.
 
+### File ownership map — exactly one owner per file
+No two people edit the same file. If you need a change in a file you do not own, ask its owner (add the request to the handoff) instead of editing it. Reviewers comment; they do not edit.
+
+| Owner | Files they alone edit |
+|---|---|
+| Anushka | `src/liar_shortcut_audit/data.py`, `labels.py`, `baselines.py`; `tests/test_data.py`, `tests/test_labels.py`, `tests/test_baselines.py`; `configs/baseline_*.yaml`; `data/README.md`; `docs/DATA_DICTIONARY.md`; `docs/INTERFACES.md` sections **Canonical labels** and **Data loader**; `docs/report/data_baselines.md` |
+| Krish | `src/liar_shortcut_audit/train_transformer.py`, `inference.py`; `tests/test_train_transformer.py`, `tests/test_inference.py`; `configs/roberta_*.yaml`; `docs/MODEL_CARD.md`; `docs/INTERFACES.md` section **Model bundle**; `docs/report/training.md` |
+| Ishaan | `src/liar_shortcut_audit/evaluation.py`, `robustness.py`; `tests/test_evaluation.py`, `tests/test_robustness.py`; `docs/EXPERIMENT_PROTOCOL.md`, `docs/ROBUSTNESS_PROTOCOL.md`; `docs/INTERFACES.md` section **Prediction artifact**; results plots/tables; `docs/report/results.md` and the assembled final report |
+| Omarfahdi | `src/liar_shortcut_audit/api.py`, `serving.py`, `__init__.py`; `tests/test_api.py`, `tests/test_serving.py`, `tests/test_placeholder.py`; `pyproject.toml`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`, `.env.example`, `.github/`; `README.md`; `docs/DEPLOYMENT.md`; `docs/INTERFACES.md` section **API**; `docs/report/deployment.md`; release tag |
+
+**Append-only shared files** (each person adds only their own dated entries, never edits others'): `docs/TEAM_HANDOFF.md` progress log and own status-board row, `docs/EXPERIMENT_LOG.md`.
+**Frozen:** `proposal/`, `AGENTS.md`, `docs/PLAN_14_DAYS.md` (change only with team agreement).
+**Dependencies:** need a new package? Ask Omarfahdi to add it to `pyproject.toml`.
+**Contracts:** each contract has one author (listed above); affected owners review and approve but do not edit.
+
 ### Anushka Nimbekar — data pipeline and classical baselines
 **Owns:** data ingestion, schema, label mapping, split integrity, text preprocessing, TF-IDF + Logistic Regression, optional LinearSVC, metadata-only baseline, data dictionary.
 
@@ -104,7 +119,7 @@ Each person owns their workstream end-to-end, including implementation, tests, d
 ## Shared interfaces and coordination
 - Dataset loader returns one consistent representation; Anushka documents it in `docs/INTERFACES.md`.
 - Label order is fixed in `labels.py`; no owner may independently redefine it.
-- Prediction artifact schema must include example ID, gold label (where permitted), predicted label, per-class probabilities, split, model name, and seed. Ishaan and the model owners agree the exact schema before producing artifacts.
+- Prediction artifact schema must include example ID, gold label (where permitted), predicted label, per-class probabilities, split, model name, and seed. Ishaan writes the exact schema; Anushka and Krish approve it before producing artifacts.
 - Krish publishes the model-bundle contract; Omarfahdi confirms it can be loaded by the service before full training.
 - Anushka owns data and baseline code; Krish owns transformer code; Ishaan owns evaluation/robustness code; Omarfahdi owns service/CI/release code. Do not edit another owner's files without asking first.
 - Shared interface changes must be proposed in `docs/INTERFACES.md` and approved by affected owners before implementation.
@@ -158,3 +173,14 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - FastAPI and Docker run from documented instructions; CI and tests pass.
 - Model card, data dictionary, experiment log, limitations, and release notes complete.
 - No fabricated results, committed raw data, credentials, or model weights.
+
+### 2026-11-18 — Krish — Team coordination (file ownership)
+- Status: In review (team please confirm)
+- Completed: Added a one-owner-per-file ownership map to this handoff; fixed `docs/PLAN_14_DAYS.md`, which still listed Krish as final integrator / release tagger (now Omarfahdi, matching this handoff); prediction-artifact schema now has a single author (Ishaan).
+- Files changed: `docs/TEAM_HANDOFF.md`, `docs/PLAN_14_DAYS.md`
+- Commands run: `git pull --ff-only origin main`
+- Tests and results: not run (docs-only change)
+- Experiment results: not run
+- Remaining: each owner confirms their file list; objections go in this log.
+- Blockers/dependencies: none
+- Commit (hash/link): see `git log` for "Assign one owner per file"

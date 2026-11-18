@@ -3,8 +3,8 @@ Project window: November 18–December 1, 2026.
 Team: Krish Bansal, Anushka Nimbekar, Ishaan Gadkari, Omarfahdi Abed.
 
 ## Ownership
-### Krish — ML platform, transformer training, integration
-Own RoBERTa-base fine-tuning, config/seeds, validation macro-F1 checkpoint selection, model bundle/inference contract, final integration and reproducibility check.
+### Krish — transformer training and inference
+Own RoBERTa-base fine-tuning, config/seeds, validation macro-F1 checkpoint selection, model bundle/inference contract, and reproducibility of the transformer run. Final integration and release belong to Omarfahdi. Per-file ownership: see `docs/TEAM_HANDOFF.md`.
 Deliver: train_transformer.py, inference.py, config, model card.
 
 ### Anushka — data engineering and baselines
@@ -34,8 +34,8 @@ Deliver: api.py, serving.py, Dockerfile, .github/workflows/ci.yml.
 | 10 | Nov 27 | Evaluation freeze | Class-level error review | Model comparison | Final metrics/plots | CI hardening |
 | 11 | Nov 28 | Report draft | Data/baseline section | Training section | Robustness/results | Deployment section |
 | 12 | Nov 29 | Reproducibility | Docs cleanup | Clean reproduction | Verify metrics | Clean Docker/API test |
-| 13 | Nov 30 | Demo + PRs | Resolve data issues | Integrate/model card | Audit claims | Demo + docs |
-| 14 | Dec 1 | v1.0 release | Review | Tag release | Final report | Verify release |
+| 13 | Nov 30 | Demo + fixes | Resolve data issues | Finalize model card | Audit claims | Demo + docs |
+| 14 | Dec 1 | v1.0 release | Review | Review | Final report | Tag + verify release |
 
 ## Scope gates
 Must ship: official split loader, TF-IDF baseline, RoBERTa text model, metadata-only baseline, macro-F1 evaluation, entity masking, speaker-disjoint evaluation, FastAPI, Docker, tests, limitations.
