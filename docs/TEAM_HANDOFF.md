@@ -3,14 +3,14 @@
 **This file is the live project status board and source of truth for ownership, completed work, results, blockers, and remaining work.** Keep it updated throughout the project—not just at kickoff.
 
 ## Mandatory start-of-session procedure (every person and every coding agent)
-Before doing any work, run:
+Before doing any work, everyone works directly on `main`. Run:
 
 ```bash
 git checkout main
 git pull --ff-only origin main
-git checkout <your-feature-branch>
-git merge main
 ```
+
+Do not create feature branches or pull requests for this project. Make focused commits directly on `main`, and coordinate before editing another person's owned files.
 
 Then read, in this order:
 1. `AGENTS.md`
@@ -20,7 +20,7 @@ Then read, in this order:
 
 Do not rely on an old chat prompt or a previous agent's summary. **Always pull the latest main and re-check this handoff file at the start of each work session and before starting a new task.** The board may have changed while you were working.
 
-Before opening a PR, pull main again, resolve conflicts, run your tests, and update your status below. Do not push directly to main.
+Before every push, first commit your own completed change, then fetch and pull the latest `main`, inspect for conflicts, resolve them, run relevant tests, and only then push. Never force-push. If another teammate pushed while you were working, integrate their changes before pushing your own.
 
 ## Project goal and two-week boundary
 Determine whether six-class LIAR classification depends on statement semantics or shortcuts such as speaker identity, named entities, topic, and lexical cues. Build a reproducible baseline, a RoBERTa-base text-only classifier, a metadata-only comparator, robustness evaluations, and a small Dockerized FastAPI inference service.
@@ -28,7 +28,7 @@ Determine whether six-class LIAR classification depends on statement semantics o
 The 14-day window is November 18–December 1, 2026. Prioritize a complete, defensible end-to-end result over extra experiments. Do not expand scope without team agreement.
 
 ## Ownership: four independent workstreams
-Each person owns their workstream end-to-end, including implementation, tests, documentation, and a PR. **Krish is not the default integrator, tester, or project manager for everybody else's work.** Each owner must deliver a working PR and a concise handoff.
+Each person owns their workstream end-to-end, including implementation, tests, documentation, and direct commits to `main`. **Krish is not the default integrator, tester, or project manager for everybody else's work.** Each owner must deliver working code, verify it, commit it, and write a concise handoff.
 
 ### Anushka Nimbekar — data pipeline and classical baselines
 **Owns:** data ingestion, schema, label mapping, split integrity, text preprocessing, TF-IDF + Logistic Regression, optional LinearSVC, metadata-only baseline, data dictionary.
@@ -110,7 +110,7 @@ Each person owns their workstream end-to-end, including implementation, tests, d
 - Shared interface changes must be proposed in `docs/INTERFACES.md` and approved by affected owners before implementation.
 
 ## Live status board — update this as work happens
-Use **Not started / In progress / Blocked / In review / Done**. A task is not Done until its PR is merged and its acceptance checks are recorded.
+Use **Not started / In progress / Blocked / In review / Done**. A task is not Done until its commit is on `main` and its acceptance checks are recorded.
 
 | Owner | Workstream | Status | Completed / evidence | Remaining work / next action | Blocker / dependency |
 |---|---|---|---|---|---|
@@ -135,19 +135,19 @@ Every owner updates their row and adds a dated entry below whenever they finish 
 - Experiment results (include split, seed, model, metric; or "not run"):
 - Remaining:
 - Blockers/dependencies:
-- PR/commit:
+- Commit (hash/link):
 ```
 
 Do not overwrite another person's progress entry. Append your own dated entry. If a result changes, explain why and preserve the previous result context.
 
-## Merge sequence
-1. Anushka merges the data schema, labels, and loader contract.
-2. Omarfahdi merges mock API and CI skeleton; this can proceed in parallel with data work.
+## Integration sequence
+1. Anushka commits the data schema, labels, and loader contract to main; notify the team when ready.
+2. Omarfahdi commits the mock API and CI skeleton to main after syncing; coordinate around shared files.
 3. Krish and Ishaan finalize the prediction artifact contract with Anushka.
-4. Krish merges transformer implementation and publishes bundle contract.
+4. Krish commits transformer implementation and publishes the bundle contract.
 5. Ishaan runs final evaluation/robustness on frozen prediction artifacts.
 6. Omarfahdi integrates the model adapter and completes Docker/release.
-7. Each owner fixes their own PR feedback; Omarfahdi coordinates release verification.
+7. Each owner fixes issues in their own workstream; Omarfahdi coordinates release verification.
 8. All owners review the final report for correctness in their domain.
 
 ## Definition of done
