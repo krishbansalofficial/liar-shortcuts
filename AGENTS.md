@@ -10,18 +10,11 @@ git pull --ff-only origin main
 
 Then read the latest `docs/TEAM_HANDOFF.md` before touching code. It is the live source of truth for ownership, verified completed work, experiment results, remaining tasks, blockers, and dependencies.
 
-After reading it, create or switch to your own feature branch and bring in the latest main:
-
-```bash
-git checkout -b feat/<your-area>-<short-name>
-# If your branch already exists:
-# git checkout feat/<your-area>-<short-name>
-git merge main
-```
+**This project works directly on the shared `main` branch. Do not create feature branches or pull requests.** Make small, focused commits and coordinate before changing another person's owned files.
 
 Do not assume an old prompt, issue description, chat transcript, or previous agent summary is current. If the handoff and your task prompt conflict, stop and ask the workstream owner; do not guess.
 
-Before opening a PR, sync with main again, run relevant tests, and update your row plus a dated progress entry in `docs/TEAM_HANDOFF.md`. **Every meaningful result, completed task, remaining task, and blocker must be recorded there.** Never overwrite another contributor's progress entry; append your own.
+Before every push, commit your own work, fetch and pull the latest main, inspect for conflicts, resolve any conflicts, run relevant tests, and only then push. If the push is rejected because someone else pushed first, fetch/pull again, resolve conflicts, re-test, and retry. Never force-push or overwrite a teammate's work. Update your row plus a dated progress entry in `docs/TEAM_HANDOFF.md`. **Every meaningful result, completed task, remaining task, and blocker must be recorded there.** Never overwrite another contributor's progress entry; append your own.
 
 ## Mission
 Build a reproducible six-class LIAR statement classifier and audit shortcut reliance. This is a research prototype, not a fact-verification product.
@@ -51,8 +44,9 @@ Do not make Krish responsible for implementing, testing, or integrating every wo
 
 ## Branch and PR contract
 - Branches: `feat/<area>-<short-name>`, `fix/<area>-<short-name>`, `docs/<short-name>`.
-- One coherent change per PR; include tests and exact commands/results.
-- Do not commit directly to main.
+- Make small, coherent commits directly to main; include tests and exact commands/results.
+- Do not create pull requests or feature branches for this project.
+- Never force-push.
 - Do not change label order, prediction schema, or data interfaces without review from affected owners.
 - Keep PRs focused on your assigned workstream.
 
@@ -65,6 +59,6 @@ At the end of every work session and before handing work to another agent, updat
 - assumptions and limitations;
 - remaining work and next action;
 - blockers/dependencies;
-- branch and PR/commit link.
+- commit hash/link on main.
 
 If you are blocked, record the blocker immediately and state what decision or input is needed. Do not leave the team guessing.
