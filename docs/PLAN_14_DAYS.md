@@ -1,0 +1,46 @@
+# 14-day execution plan
+Project window: November 18–December 1, 2026.
+Team: Krish Bansal, Anushka Nimbekar, Ishaan Gadkari, Omarfahdi Abed.
+
+## Ownership
+### Krish — ML platform, transformer training, integration
+Own RoBERTa-base fine-tuning, config/seeds, validation macro-F1 checkpoint selection, model bundle/inference contract, final integration and reproducibility check.
+Deliver: train_transformer.py, inference.py, config, model card.
+
+### Anushka — data engineering and baselines
+Own LIAR ingestion, schema validation, label mapping, official split integrity, preprocessing, TF-IDF + Logistic Regression/SVM, metadata-only baseline, leakage checks.
+Deliver: data.py, labels.py, baselines.py, data dictionary.
+
+### Ishaan — robustness and evaluation
+Own metrics, per-class reports, confusion matrix, speaker-disjoint split, named-entity masking, controlled lexical probes, robustness report.
+Deliver: evaluation.py, robustness.py, tests and plots.
+
+### Omarfahdi — API, deployment, tests, CI
+Own FastAPI request/response, model loader abstraction, Dockerfile, CI, API tests, demo and deployment docs.
+Deliver: api.py, serving.py, Dockerfile, .github/workflows/ci.yml.
+
+## Daily plan
+| Day | Date | Shared milestone | Anushka | Krish | Ishaan | Omarfahdi |
+|---|---|---|---|---|---|---|
+| 1 | Nov 18 | Contracts + data access | Inspect TSV schema | Define config/interfaces | Evaluation protocol | API/CI design |
+| 2 | Nov 19 | Data pipeline | Loader + label tests | Environment + logging | Metric API + split audit | CI + app skeleton |
+| 3 | Nov 20 | First baseline | TF-IDF logistic | Transformer smoke test | Metrics/confusion matrix | Health endpoint |
+| 4 | Nov 21 | Baseline comparison | SVM + metadata baseline | RoBERTa tokenization/train | Speaker-disjoint split | Model loader abstraction |
+| 5 | Nov 22 | First results | Baseline report | First full RoBERTa run | Official-split evaluation | Mock API tests |
+| 6 | Nov 23 | First checkpoint | Data edge cases | Validation checkpoint | Entity masking | Prediction endpoint |
+| 7 | Nov 24 | Midpoint integration | Merge data/baselines | Publish checkpoint/bundle contract | Run masking evaluation | Integrate loader |
+| 8 | Nov 25 | Robustness runs | Metadata analysis | Final seed(s) | Speaker-disjoint run | Docker build |
+| 9 | Nov 26 | Counterfactual audit | Review lexical features | Generate probe predictions | Lexical edits/flip rates | API integration tests |
+| 10 | Nov 27 | Evaluation freeze | Class-level error review | Model comparison | Final metrics/plots | CI hardening |
+| 11 | Nov 28 | Report draft | Data/baseline section | Training section | Robustness/results | Deployment section |
+| 12 | Nov 29 | Reproducibility | Docs cleanup | Clean reproduction | Verify metrics | Clean Docker/API test |
+| 13 | Nov 30 | Demo + PRs | Resolve data issues | Integrate/model card | Audit claims | Demo + docs |
+| 14 | Dec 1 | v1.0 release | Review | Tag release | Final report | Verify release |
+
+## Scope gates
+Must ship: official split loader, TF-IDF baseline, RoBERTa text model, metadata-only baseline, macro-F1 evaluation, entity masking, speaker-disjoint evaluation, FastAPI, Docker, tests, limitations.
+Cut first if behind: multiple transformer seeds, bootstrap intervals, attribution methods, binary task, subject-disjoint split, UI.
+Never cut: test isolation, baseline, reproducibility, honest limitations.
+
+## Milestones
+Day 2: loader and split checks pass. Day 5: baseline reproducible. Day 7: transformer integrated. Day 10: required evaluations generated. Day 12: clean-checkout reproduction. Day 14: API and release verified.
