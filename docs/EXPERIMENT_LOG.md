@@ -42,3 +42,16 @@ Template:
   - metadata_credit_logreg uses speaker credit counts that include labels from every
     split, so it measures leakage, not harmless metadata.
   - Ishaan's evaluation module will produce the authoritative metrics.
+
+## 2026-11-27 — Anushka — Classical baselines, run 2 (reproduction from the committed code)
+- Git commit: 3fac894. The run recorded 1a9f5b1, which has an identical tree and was
+  replaced by 3fac894 when only its commit message was rewritten.
+- The run reported a "dirty" source tree. That was a false positive from an untracked
+  `egg-info` folder; the check now ignores untracked files.
+- Same data, config, seed and hardware as run 1.
+- Result: all 10 prediction files (5 models × validation/test) are **byte-identical** to
+  run 1, so the metrics are unchanged.
+  - tfidf_logreg: 0.251 test macro-F1.
+  - metadata_logreg: 0.248 test macro-F1.
+  - metadata_credit_logreg: 0.380 test macro-F1 (leakage diagnostic).
+- Run 1's results are reproducible from the committed code.

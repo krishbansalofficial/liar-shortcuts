@@ -244,7 +244,7 @@ def _git_state() -> dict:
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                                 check=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "src", "configs"],
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "src", "configs"],
                                     capture_output=True, text=True, check=True).stdout.strip())
         return {"commit": commit, "dirty_src_or_configs": dirty}
     except (OSError, subprocess.CalledProcessError):

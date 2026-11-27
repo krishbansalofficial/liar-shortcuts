@@ -129,8 +129,8 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 
 | Owner | Workstream | Status | Completed / evidence | Remaining work / next action | Blocker / dependency |
 |---|---|---|---|---|---|
-| Anushka | Data loader, schema, labels, split audit | Done (pending push) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
-| Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Re-run from the clean commit; hand predictions to Ishaan; error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
+| Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
+| Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training and inference | Not started | None recorded yet | Smoke test, train, validation selection, export predictions, model card | Data contract and compute availability |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | Freeze protocols, implement metrics, run masking/speaker/lexical tests, report | Prediction schema and model outputs |
 | Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | Mock API, model adapter, Docker, CI, docs, release checklist | Model bundle contract |
@@ -248,3 +248,22 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   - Do the class-level error review (Nov 27 in the plan).
 - Blockers/dependencies: none blocking.
 - Commit (hash/link): see `git log` for "Add LIAR data loader, label mapping and classical baselines".
+
+### 2026-11-27 — Anushka — Baselines reproduced from the commit
+- Status: Data/labels Done. Baselines In review, pending Ishaan's schema approval.
+- Completed:
+  - Pushed the data/baselines work as 3fac894.
+  - Re-ran every baseline from that commit. All 10 prediction files are byte-identical to
+    the earlier run, so the results reported above stand.
+  - Fixed the provenance "dirty tree" check, which falsely counted untracked files.
+- Note: 3fac894 replaced 1a9f5b1, which had the same files. Only the commit message
+  changed, and it was pushed with `--force-with-lease` before anyone else had pushed. If
+  you pulled 1a9f5b1, run `git fetch && git reset --hard origin/main` (that commit only
+  touched my files).
+- Files changed: `src/liar_shortcut_audit/baselines.py` (dirty-tree check),
+  `docs/EXPERIMENT_LOG.md`, this file.
+- Commands run: `python -m liar_shortcut_audit.baselines --config configs/baseline_default.yaml`,
+  `cmp` against the run-1 predictions, `pytest -q`, `ruff check src tests`.
+- Remaining: hand the predictions to Ishaan; do the class-level error review.
+- Blockers/dependencies: prediction schema approval (Ishaan); PyYAML in `pyproject.toml` (Omarfahdi).
+- Commit (hash/link): see `git log` for "Record clean baseline reproduction".
