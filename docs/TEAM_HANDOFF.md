@@ -129,8 +129,8 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 
 | Owner | Workstream | Status | Completed / evidence | Remaining work / next action | Blocker / dependency |
 |---|---|---|---|---|---|
-| Anushka | Data loader, schema, labels, split audit | Not started | None recorded yet | Inspect release schema; implement loader and tests; baseline models | Confirm exact LIAR release/data access |
-| Anushka | TF-IDF and metadata baselines | Not started | None recorded yet | Train, export predictions, document leakage audit | Data loader |
+| Anushka | Data loader, schema, labels, split audit | Done (pending push) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
+| Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Re-run from the clean commit; hand predictions to Ishaan; error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training and inference | Not started | None recorded yet | Smoke test, train, validation selection, export predictions, model card | Data contract and compute availability |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | Freeze protocols, implement metrics, run masking/speaker/lexical tests, report | Prediction schema and model outputs |
 | Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | Mock API, model adapter, Docker, CI, docs, release checklist | Model bundle contract |
@@ -184,3 +184,67 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: each owner confirms their file list; objections go in this log.
 - Blockers/dependencies: none
 - Commit (hash/link): see `git log` for "Assign one owner per file"
+
+### 2026-11-27 — Anushka — Data pipeline, labels and classical baselines
+- Status: Data/labels Done (pending push); baselines In review.
+- Completed:
+  - **Data source:** downloaded LIAR v1.0 from the author release
+    (`https://www.cs.ucsb.edu/~william/data/liar_dataset.zip`, zip SHA-256 `611c1add…54c7`)
+    into the gitignored `data/raw/`.
+  - **Schema check:** confirmed the 14-column schema, the row counts (10,269 / 1,284 / 1,283)
+    and the six raw label strings against the actual files.
+  - **Labels:** `labels.py` label order is frozen and the mapping helpers are added.
+  - **Loader:** `data.py` provides a deterministic loader (`load_liar`, `load_liar_split`).
+    It rejects malformed rows, unknown labels, empty statements, non-integer counts,
+    duplicate IDs, cross-split ID overlap and wrong row counts. Missing values are `""`.
+  - **Split audit:** `python -m liar_shortcut_audit.data` writes the audit report.
+  - **Baselines:** `baselines.py` has five models: majority, TF-IDF+LogReg, TF-IDF+LinearSVC
+    (calibrated), metadata-only LogReg, and metadata+credit LogReg (leakage diagnostic).
+    They are fit on train only and selected by validation macro-F1. Each writes JSONL
+    prediction files and `metrics.json`.
+- Files changed:
+  - Code: `src/liar_shortcut_audit/{labels,data,baselines}.py`
+  - Tests: `tests/test_{labels,data,baselines}.py`
+  - Config: `configs/baseline_default.yaml`
+  - Docs: `data/README.md`, `docs/DATA_DICTIONARY.md`, `docs/INTERFACES.md` (Canonical
+    labels and Data loader sections only), `docs/report/data_baselines.md`,
+    `docs/EXPERIMENT_LOG.md`, this file.
+- Commands run:
+  - `python -m liar_shortcut_audit.data --data-dir data/raw`
+  - `python -m liar_shortcut_audit.baselines --config configs/baseline_default.yaml`
+  - `pytest -q`
+  - `ruff check src tests`
+- Tests and results:
+  - 42 passed, including with DeprecationWarning and FutureWarning promoted to errors.
+  - ruff is clean.
+  - Re-running metadata_logreg and majority produced byte-identical prediction files.
+- Experiment results (official split, seed 42; test macro-F1 / test accuracy; validation macro-F1 in parentheses):
+  - majority: 0.057 / 0.208 (val 0.054)
+  - tfidf_logreg: 0.251 / 0.251 (val 0.266), C=3, balanced
+  - tfidf_linearsvc: 0.219 / 0.246 (val 0.243), C=0.3
+  - metadata_logreg (no credit counts): 0.248 / 0.255 (val 0.274), C=0.03
+  - metadata_credit_logreg (**leakage diagnostic, report separately**): 0.380 / 0.386 (val 0.384)
+  - These were run from a working tree on top of 4bbcf5f that wasn't committed yet. They
+    will be re-run from the committed code for clean provenance.
+- Findings for the team:
+  - **@Ishaan:** 84% of test rows (1,083 of 1,283) have a speaker seen in train.
+  - **@Ishaan:** the TF-IDF model's top pants-fire n-grams include "obama", "obamas",
+    "muslim" and "socialists". These are good targets for the lexical probes and the entity
+    masking.
+  - **@Krish:** the RoBERTa model must read only `statement`. `label_id` follows
+    `labels.LABELS`.
+  - **@everyone:** the credit counts are speaker snapshots that include labels from every
+    split, so they leak labels even after the own-label adjustment. See
+    `docs/DATA_DICTIONARY.md`.
+- Requests:
+  - **@Ishaan:** my prediction files follow the draft schema in `docs/INTERFACES.md`
+    (`example_id`, `gold_label`, `predicted_label`, `probabilities` in canonical order,
+    `model_name`, `split`, `seed`). Please confirm or freeze it.
+  - **@Omarfahdi:** please add `pyyaml>=6` to `pyproject.toml`. The baseline CLI imports it
+    lazily to read configs, and RoBERTa configs are YAML too. Tests don't need it.
+- Remaining:
+  - Re-run the baselines from the committed code.
+  - Share the prediction files with Ishaan.
+  - Do the class-level error review (Nov 27 in the plan).
+- Blockers/dependencies: none blocking.
+- Commit (hash/link): see `git log` for "Add LIAR data loader, label mapping and classical baselines".

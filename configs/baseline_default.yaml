@@ -1,0 +1,21 @@
+# Classical LIAR baselines. Owner: Anushka.
+# Run: python -m liar_shortcut_audit.baselines --config configs/baseline_default.yaml
+# Selection uses validation macro-F1 only; test is predicted once after selection.
+data_dir: data/raw
+output_dir: artifacts/baselines
+seed: 42
+models:
+  - majority
+  - tfidf_logreg            # required: statement text only
+  - tfidf_linearsvc         # optional: statement text only, calibrated LinearSVC
+  - metadata_logreg         # required: speaker/party/state/job/subject/context, no text
+  - metadata_credit_logreg  # leakage diagnostic only: adds adjusted credit-history counts
+tfidf:
+  ngram_range: [1, 2]
+  min_df: 2
+  sublinear_tf: true
+  lowercase: true
+grid:
+  C: [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0]
+  class_weight: [null, balanced]
+top_features_per_class: 20
