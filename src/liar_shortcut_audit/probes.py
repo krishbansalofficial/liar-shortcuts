@@ -49,8 +49,11 @@ def apply_probe(texts: pd.Series, name: str) -> pd.Series:
     """Edited text for rows the probe changes; rows it does not change are dropped."""
     pattern, repl, _ = PROBES[name]
     edited = texts.map(lambda t: re.sub(pattern, repl, t))
-    edited = edited.map(lambda t: t[:1].upper() + t[1:])  # 'Says x' -> 'X ...'
-    return edited[edited != texts]
+    changed = edited != texts  # membership comes from the regex edit alone
+    # Keep the original's sentence case ('Says the x' -> 'The x'); never adds a second change.
+    edited = pd.Series([e[:1].upper() + e[1:] if o[:1].isupper() else e
+                        for o, e in zip(texts, edited)], index=texts.index)
+    return edited[changed]
 
 
 def expected_truth(proba: np.ndarray) -> np.ndarray:

@@ -84,6 +84,16 @@ def test_load_rejects_label_mismatch(bundle_dir):
         ModelBundle.load(bundle_dir, "cpu")
 
 
+def test_load_rejects_model_head_mismatch(bundle_dir):
+    config_path = bundle_dir / "config.json"
+    config = json.loads(config_path.read_text())
+    config["id2label"] = {str(i): lab for i, lab in enumerate(reversed(LABELS))}
+    config["label2id"] = {lab: i for i, lab in enumerate(reversed(LABELS))}
+    config_path.write_text(json.dumps(config))
+    with pytest.raises(ValueError, match="head labels"):
+        ModelBundle.load(bundle_dir, "cpu")
+
+
 def test_cli_refuses_test_split_without_flag(tmp_path):
     with pytest.raises(SystemExit):
         inference.main(["--bundle", str(tmp_path), "--data-dir", str(tmp_path),

@@ -39,6 +39,9 @@ class ModelBundle:
             raise ValueError(f"Bundle labels {metadata['labels']} != canonical {list(LABELS)}")
         device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         model = AutoModelForSequenceClassification.from_pretrained(bundle_dir)
+        head = tuple(model.config.id2label.get(i) for i in range(model.config.num_labels))
+        if head != LABELS:  # the weights' own mapping, not just bundle.json
+            raise ValueError(f"Model head labels {head} != canonical {list(LABELS)}")
         tokenizer = AutoTokenizer.from_pretrained(bundle_dir)
         return cls(model, tokenizer, metadata, device)
 

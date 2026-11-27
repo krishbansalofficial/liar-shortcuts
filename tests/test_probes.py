@@ -22,6 +22,14 @@ def test_edits_are_targeted_and_unmatched_rows_dropped():
     assert anon.tolist() == ["The president said it."]
 
 
+def test_lowercase_unmatched_statement_is_dropped_by_every_probe():
+    texts = pd.Series(["over 50 jobs were lost.", "obama-era rules (lowercase) stay."])
+    for name in probes.PROBES:
+        assert probes.apply_probe(texts, name).empty, name
+    assert probes.apply_probe(pd.Series(["more Democrats voted."]), "party_swap").tolist() == [
+        "more Republicans voted."]
+
+
 def test_probe_summary_flip_rate_and_truth_shift():
     orig = np.eye(6)[[0, 0, 5, 3]]          # predictions: pants-fire, pants-fire, true, half-true
     edit = np.eye(6)[[0, 5, 5, 4]]          # one flip to true (+5), one +1, two unchanged

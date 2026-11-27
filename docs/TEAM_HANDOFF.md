@@ -166,7 +166,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 |---|---|---|---|---|---|
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
-| Krish | RoBERTa training, inference, serving adapter, lexical probes | In review (all tasks implemented; uncommitted) | 3 seeds: test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); val/test predictions exported; `serving.py` (load_predictor, MockPredictor, DISCLAIMER); lexical probes on test with RoBERTa + TF-IDF; 55 tests pass, ruff clean | Commit + push; then re-run from the clean commit for provenance | None |
+| Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
 | Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | api.py using Krish's serving.py; Docker build/run; CI + pyproject deps (incl. pyyaml); DEPLOYMENT.md, README, release checklist and tag | Model bundle contract |
 
@@ -399,3 +399,29 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: commit and push; re-run training from the clean commit so `bundle.json` has a clean commit hash. Training is deterministic (epochs 1-2 of seed 42 reproduced exactly), so the numbers should not change.
 - Blockers/dependencies: none.
 - Commit (hash/link): not committed yet (waiting for Krish's go-ahead).
+
+### 2026-11-27 — Krish — Clean re-run, review fixes, Done
+- Status: Done.
+- Completed:
+  - Pushed 4a8d5af (code) and d911451 (docs).
+  - Re-trained seeds 42, 43 and 44 from d911451. Every `bundle.json` now has `git_commit` d911451 and `git_dirty_src_or_configs: false`.
+  - All 6 validation and test prediction files are **byte-identical** to the earlier runs, so every reported number stands.
+  - The clean bundles replaced the old ones in `artifacts/roberta_s{42,43,44}/`.
+- Two bugs found by an automated review of the commit, both now fixed:
+  1. **`probes.apply_probe`** capitalised the first letter for every probe. A statement starting with a lowercase letter could therefore count as edited even when no probe pattern matched it.
+     - Fix: only the regex edit decides whether a statement counts as edited, and the original's sentence case is kept.
+     - Impact checked: 0 affected pairs in the test split. The re-run probe `summary.json` is byte-identical.
+     - Regression test added.
+  2. **`ModelBundle.load`** checked the label order only in `bundle.json`, not in the model's own `config.json` (`id2label`).
+     - Fix: it now checks both.
+     - Test added. All 3 real bundles pass.
+- Commands run:
+  - `python -m pytest -q`: 57 passed
+  - `ruff check src tests`: clean
+  - `train_transformer` and `inference` for seeds 42, 43, 44
+  - `cmp` of the old and new prediction files
+  - `probes` re-run and `cmp` of `summary.json`
+- Experiment results: unchanged (see the entry above).
+- Remaining: none assigned. I'll answer bundle and serving questions from Ishaan and Omarfahdi.
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Fix probe edit detection and check model head labels".
