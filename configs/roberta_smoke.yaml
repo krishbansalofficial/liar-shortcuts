@@ -1,0 +1,17 @@
+run_name: roberta-base-text-only-smoke
+model_name: roberta-base
+num_labels: 6
+max_length: 128
+learning_rate: 0.00002
+weight_decay: 0.01
+warmup_ratio: 0.06
+max_grad_norm: 1.0
+fp16: true  # CUDA only; ignored on CPU
+epochs: 1
+train_batch_size: 16
+eval_batch_size: 32
+seed: 42
+selection_metric: eval_macro_f1  # validation split only; never test
+text_column: statement
+label_column: label
+max_train_examples: 512  # smoke test only
