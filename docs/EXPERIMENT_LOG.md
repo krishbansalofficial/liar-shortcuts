@@ -55,3 +55,35 @@ Template:
   - metadata_logreg: 0.248 test macro-F1.
   - metadata_credit_logreg: 0.380 test macro-F1 (leakage diagnostic).
 - Run 1's results are reproducible from the committed code.
+
+## 2026-11-27 — Krish — RoBERTa-base text-only, seed 42, run 1
+- Git commit: 932808c plus uncommitted changes to my files. Will be re-run from the committed code.
+- Dataset: LIAR v1.0 author release (zip SHA-256 matches `data/README.md`). Official split: train on train, select on validation. Test not used.
+- Model: `roberta-base`, statement text only, seed 42.
+- Config: `configs/roberta_base.yaml`. lr 2e-5, weight decay 0.01, warmup 6%, 3 epochs, batch 16, max_length 128, fp16.
+- Hardware and software: RTX 4070 Laptop GPU (8 GB), Windows 11, Python 3.11, torch 2.14.1+cu126, transformers 5.23.0. Training took 190 s.
+- Selection criterion: validation macro-F1. Epoch 3 was selected.
+- Validation metrics: epoch 1 macro-F1 0.196 / acc 0.241; epoch 2 0.243 / 0.262; **epoch 3 0.281 / 0.287**.
+- Artifacts (not committed): `artifacts/roberta_s42/` (bundle), `artifacts/predictions/roberta_s42_validation.jsonl`, `artifacts/roberta_s42_train.log`.
+- Caveats: single seed; validation only; an earlier identical attempt stopped silently after epoch 2 (cause unknown). The re-run reproduced epochs 1–2 exactly.
+
+## 2026-11-27 — Krish — RoBERTa seeds 43 and 44, test evaluation, lexical probes
+- Git commit: 932808c plus uncommitted changes to my files (`git_dirty_src_or_configs: true` in the seed 43 and 44 bundles). Same data, config and hardware as run 1.
+- Seeds 43 and 44 (validation macro-F1 per epoch):
+  - Seed 43: epoch 1 0.121, epoch 2 **0.264** (selected), epoch 3 0.257.
+  - Seed 44: epoch 1 0.161, epoch 2 0.265, epoch 3 **0.271** (selected).
+- Freeze, then test: all three models were selected by validation only, then test predictions were exported once per seed (`inference --allow-test`).
+
+  | Seed | Val macro-F1 | Test macro-F1 | Test accuracy |
+  |---|---|---|---|
+  | 42 | 0.281 | 0.283 | 0.295 |
+  | 43 | 0.264 | 0.267 | 0.292 |
+  | 44 | 0.271 | 0.287 | 0.291 |
+  | Mean +/- std | 0.272 +/- 0.009 | 0.279 +/- 0.011 | 0.293 +/- 0.002 |
+
+- Lexical probes on official test (`python -m liar_shortcut_audit.probes ...`): see `docs/report/lexical_probes.md` for the full results.
+  - RoBERTa / TF-IDF flip rates: obama_to_bush 0.287 / 0.436; party_swap 0.049 / 0.344; percent control 0.051 / 0.272.
+  - The TF-IDF model is Anushka's recorded selection (C=3, balanced), refit on train. It reproduces her test macro-F1 of 0.2506.
+- Found while checking: re-running Anushka's TF-IDF grid search in this environment (Python 3.11, numpy 2.4.6) selects C=10 instead of C=3. Validation macro-F1 is 0.2669 vs 0.2655, a near-tie that flips across environments; C=10 gives test macro-F1 0.242. Her recorded results stand. The probes use her recorded choice.
+- An earlier probe run had an unnatural "Barack Bush" edit. The pattern was fixed and the run repeated. Only the corrected run is reported.
+- Artifacts (not committed): `artifacts/roberta_s{42,43,44}/`, `artifacts/predictions/`, `artifacts/probes/test/`, the `*_train.log` files.

@@ -65,7 +65,40 @@ policy and per-field statistics, see `docs/DATA_DICTIONARY.md`.
 JSONL record should include example_id, gold_label, predicted_label, probabilities in canonical order, model_name, split, seed. Keep large artifacts outside Git.
 
 ## Model bundle
-Krish and Omarfahdi agree on directory layout, tokenizer/model serialization, labels metadata, model version/git commit, inference callable before implementation.
+**Status: frozen (Krish, 2026-11-27; split accepted by the team).** Owner: Krish. Omarfahdi consumes it.
+
+Directory written by `train_transformer.py` (best validation-macro-F1 epoch only), kept outside Git:
+```
+<bundle_dir>/
+  bundle.json              # metadata, below
+  config.json              # HF model config (id2label/label2id = canonical labels)
+  model.safetensors        # weights
+  tokenizer.json, tokenizer_config.json, special_tokens_map.json, ...
+  training_summary.json    # per-epoch validation metrics, runtime, device
+```
+`bundle.json` required keys: `bundle_format_version` (int, currently 1), `labels` (must equal
+`labels.LABELS` in order), `model_name`, `base_model`, `text_column`, `max_length`, `seed`,
+`git_commit`, `selected_checkpoint` (epoch + validation metrics), `created_at`, `config`.
+
+Inference callable (`liar_shortcut_audit.inference`):
+```python
+bundle = ModelBundle.load(bundle_dir, device=None)   # validates version + label order
+bundle.predict(["statement", ...])  # -> [{"predicted_label": str, "probabilities": {label: float}}]
+bundle.predict_proba(texts)         # -> np.ndarray (n, 6), canonical label order
+bundle.model_version                # "<model_name>@<git_commit[:12]>"
+```
+Input is statement text only; no speaker or metadata. `bundle.json` also records
+`git_dirty_src_or_configs` (true if the code differed from `git_commit` when it was trained).
+
+**Serving adapter** (`liar_shortcut_audit.serving`, owner Krish). `api.py` imports only this:
+```python
+from liar_shortcut_audit.serving import DISCLAIMER, MockPredictor, load_predictor
+predictor = load_predictor(bundle_dir)   # real bundle (lazy torch import)
+predictor = MockPredictor()              # tests: no weights; fixed output "half-true"
+predictor.predict(texts)  # -> [{"predicted_label": str, "probabilities": {label: float}}]
+predictor.model_version   # str
+```
+Suggested environment variable for the bundle path: `LIAR_MODEL_BUNDLE` (the API owner decides).
 
 ## API
 POST /predict accepts {"statement":"A sample political claim."}. Response includes predicted_label, probabilities keyed by label, model_version and disclaimer. This is classification, not source retrieval or fact verification.

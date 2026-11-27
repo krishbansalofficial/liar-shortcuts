@@ -5,19 +5,20 @@ Team: Krish Bansal, Anushka Nimbekar, Ishaan Gadkari, Omarfahdi Abed.
 ## Ownership
 ### Krish — transformer training and inference
 Own RoBERTa-base fine-tuning, config/seeds, validation macro-F1 checkpoint selection, model bundle/inference contract, and reproducibility of the transformer run. Final integration and release belong to Omarfahdi. Per-file ownership: see `docs/TEAM_HANDOFF.md`.
-Deliver: train_transformer.py, inference.py, config, model card.
+Since 2026-11-27 (team agreement): also the serving predictor adapter (`serving.py`) and the controlled lexical probes (`probes.py`, flip rates).
+Deliver: train_transformer.py, inference.py, serving.py, probes.py, config, model card, lexical-probe write-up.
 
 ### Anushka — data engineering and baselines
 Own LIAR ingestion, schema validation, label mapping, official split integrity, preprocessing, TF-IDF + Logistic Regression/SVM, metadata-only baseline, leakage checks.
 Deliver: data.py, labels.py, baselines.py, data dictionary.
 
 ### Ishaan — robustness and evaluation
-Own metrics, per-class reports, confusion matrix, speaker-disjoint split, named-entity masking, controlled lexical probes, robustness report.
+Own metrics, per-class reports, confusion matrix, speaker-disjoint split, named-entity masking, robustness report. (Lexical probes moved to Krish on 2026-11-27; the report includes his results.)
 Deliver: evaluation.py, robustness.py, tests and plots.
 
 ### Omarfahdi — API, deployment, tests, CI
-Own FastAPI request/response, model loader abstraction, Dockerfile, CI, API tests, demo and deployment docs.
-Deliver: api.py, serving.py, Dockerfile, .github/workflows/ci.yml.
+Own FastAPI request/response, Dockerfile, CI, API tests, demo and deployment docs. (The model loader abstraction, `serving.py`, moved to Krish on 2026-11-27; api.py uses it.)
+Deliver: api.py, Dockerfile, .github/workflows/ci.yml.
 
 ## Daily plan
 | Day | Date | Shared milestone | Anushka | Krish | Ishaan | Omarfahdi |
@@ -36,6 +37,8 @@ Deliver: api.py, serving.py, Dockerfile, .github/workflows/ci.yml.
 | 12 | Nov 29 | Reproducibility | Docs cleanup | Clean reproduction | Verify metrics | Clean Docker/API test |
 | 13 | Nov 30 | Demo + fixes | Resolve data issues | Finalize model card | Audit claims | Demo + docs |
 | 14 | Dec 1 | v1.0 release | Review | Review | Final report | Tag + verify release |
+
+**Reassignment, 2026-11-27 (team agreement).** From Day 10 on, Krish's column also covers the lexical edits and flip rates (previously Ishaan, Day 9) and the model loader (previously Omarfahdi, Days 4 and 7). Rows above are kept as originally planned. See `docs/TEAM_HANDOFF.md` for the live split.
 
 ## Scope gates
 Must ship: official split loader, TF-IDF baseline, RoBERTa text model, metadata-only baseline, macro-F1 evaluation, entity masking, speaker-disjoint evaluation, FastAPI, Docker, tests, limitations.

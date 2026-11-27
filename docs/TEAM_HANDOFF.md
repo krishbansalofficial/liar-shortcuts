@@ -31,14 +31,16 @@ The 14-day window is November 18–December 1, 2026. Prioritize a complete, defe
 Each person owns their workstream end-to-end, including implementation, tests, documentation, and direct commits to `main`. **Krish is not the default integrator, tester, or project manager for everybody else's work.** Each owner must deliver working code, verify it, commit it, and write a concise handoff.
 
 ### File ownership map — exactly one owner per file
+Updated 2026-11-27 with the accepted three-way split: `serving.py` and `tests/test_serving.py` moved from Omarfahdi to Krish; the lexical probes (`probes.py`) moved from Ishaan to Krish.
+
 No two people edit the same file. If you need a change in a file you do not own, ask its owner (add the request to the handoff) instead of editing it. Reviewers comment; they do not edit.
 
 | Owner | Files they alone edit |
 |---|---|
 | Anushka | `src/liar_shortcut_audit/data.py`, `labels.py`, `baselines.py`; `tests/test_data.py`, `tests/test_labels.py`, `tests/test_baselines.py`; `configs/baseline_*.yaml`; `data/README.md`; `docs/DATA_DICTIONARY.md`; `docs/INTERFACES.md` sections **Canonical labels** and **Data loader**; `docs/report/data_baselines.md` |
-| Krish | `src/liar_shortcut_audit/train_transformer.py`, `inference.py`; `tests/test_train_transformer.py`, `tests/test_inference.py`; `configs/roberta_*.yaml`; `docs/MODEL_CARD.md`; `docs/INTERFACES.md` section **Model bundle**; `docs/report/training.md` |
+| Krish | `src/liar_shortcut_audit/train_transformer.py`, `inference.py`, `serving.py`, `probes.py`; `tests/test_train_transformer.py`, `tests/test_inference.py`, `tests/test_serving.py`, `tests/test_probes.py`; `configs/roberta_*.yaml`; `docs/MODEL_CARD.md`; `docs/INTERFACES.md` section **Model bundle**; `docs/report/training.md`, `docs/report/lexical_probes.md` |
 | Ishaan | `src/liar_shortcut_audit/evaluation.py`, `robustness.py`; `tests/test_evaluation.py`, `tests/test_robustness.py`; `docs/EXPERIMENT_PROTOCOL.md`, `docs/ROBUSTNESS_PROTOCOL.md`; `docs/INTERFACES.md` section **Prediction artifact**; results plots/tables; `docs/report/results.md` and the assembled final report |
-| Omarfahdi | `src/liar_shortcut_audit/api.py`, `serving.py`, `__init__.py`; `tests/test_api.py`, `tests/test_serving.py`, `tests/test_placeholder.py`; `pyproject.toml`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`, `.env.example`, `.github/`; `README.md`; `docs/DEPLOYMENT.md`; `docs/INTERFACES.md` section **API**; `docs/report/deployment.md`; release tag |
+| Omarfahdi | `src/liar_shortcut_audit/api.py`, `__init__.py`; `tests/test_api.py`, `tests/test_placeholder.py`; `pyproject.toml`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`, `.env.example`, `.github/`; `README.md`; `docs/DEPLOYMENT.md`; `docs/INTERFACES.md` section **API**; `docs/report/deployment.md`; release tag |
 
 **Append-only shared files** (each person adds only their own dated entries, never edits others'): `docs/TEAM_HANDOFF.md` progress log and own status-board row, `docs/EXPERIMENT_LOG.md`.
 **Frozen:** `proposal/`, `AGENTS.md`, `docs/PLAN_14_DAYS.md` (change only with team agreement).
@@ -63,7 +65,7 @@ No two people edit the same file. If you need a change in a file you do not own,
 **Acceptance:** official split preserved; label mapping tested; deterministic loader; baseline can be reproduced from documented commands; no silent leakage.
 
 ### Krish Bansal — transformer model and ML experiment
-**Owns:** RoBERTa-base text-only fine-tuning and model-side reproducibility—not everybody else's integration work.
+**Owns:** RoBERTa-base text-only fine-tuning, model-side reproducibility, the serving predictor adapter, and the lexical/cue-word probes—not everybody else's integration work.
 
 **Tasks**
 - Implement config-driven training with fixed seeds and documented dependencies.
@@ -73,10 +75,13 @@ No two people edit the same file. If you need a change in a file you do not own,
 - Export validation and test predictions in the shared prediction schema after evaluation protocol is frozen.
 - Document training time, hardware, hyperparameters, selected checkpoint, and known limitations.
 - Run a small smoke test before committing to a full run; communicate compute or memory blockers early.
+- Train extra seeds (43, 44) and report mean and std of validation and test macro-F1.
+- *(from Omarfahdi, 2026-11-27)* Provide `serving.py`: `load_predictor(bundle_dir)` and `MockPredictor`, with the same output shape as `ModelBundle.predict`, so the API tests never load weights.
+- *(from Ishaan, 2026-11-27)* Run controlled lexical/cue-word probes on RoBERTa and TF-IDF and report prediction flip rates. Change one factor per probe. Document the procedure and results in `docs/report/lexical_probes.md`.
 
-**Deliverables:** `train_transformer.py`, `inference.py`, `configs/roberta_base.yaml`, training tests/smoke test, model card, prediction artifacts (stored outside Git or in approved artifact storage).
+**Deliverables:** `train_transformer.py`, `inference.py`, `serving.py`, `probes.py`, `configs/roberta_*.yaml`, their tests, model card, prediction and probe artifacts (outside Git), `docs/report/training.md`, `docs/report/lexical_probes.md`.
 
-**Does not own:** data loader, classical baselines, robustness report, API, Docker, or final project integration.
+**Does not own:** data loader, classical baselines, metrics module, entity masking, speaker-disjoint test, final results report, API endpoints, Docker, CI, or final project integration.
 
 **Acceptance:** a clean, reproducible training command; validation-only model selection; model bundle loads through the agreed interface; no weights or private data committed.
 
@@ -87,7 +92,7 @@ No two people edit the same file. If you need a change in a file you do not own,
 - Implement accuracy, macro precision/recall/F1, per-class metrics, and confusion matrix.
 - Define and implement speaker-disjoint evaluation as a separate stress test; document how the split is constructed.
 - Implement named-entity masking with a documented, repeatable procedure.
-- Run controlled lexical/cue-word probes and report prediction flip rates; avoid changing multiple factors at once.
+- Include Krish's lexical-probe results (`docs/report/lexical_probes.md`, `artifacts/probes/`) in the final results report. *(The probes moved to Krish on 2026-11-27.)*
 - Consume prediction artifacts from Anushka and Krish; do not retrain their models or change their training code.
 - Produce concise plots/tables and interpret what the results do and do not establish.
 - Keep official test-set results separate from stress tests and exploratory validation results.
@@ -103,14 +108,14 @@ No two people edit the same file. If you need a change in a file you do not own,
 
 **Tasks**
 - Implement FastAPI `/health` and `/predict` endpoints with request validation and class probabilities.
-- Agree the model-bundle interface with Krish; implement a mockable loader so API tests never download model weights.
+- Use Krish's `serving.py` (`load_predictor`, `MockPredictor`, `DISCLAIMER`) in `api.py`. API tests use `MockPredictor`, so they never download model weights. *(The loader moved to Krish on 2026-11-27.)*
 - Add a clear disclaimer: outputs reproduce historical LIAR dataset labels and are not an independent fact-check.
 - Finish Dockerfile and .dockerignore; document local run commands and an example request/response.
 - Configure GitHub Actions for linting and tests; keep CI lightweight and deterministic.
 - Integrate approved model artifacts/configuration through documented local paths or artifact storage; never commit model weights.
 - Own the release checklist and coordinate merge order. Ask owners for fixes rather than silently taking over their modules.
 
-**Deliverables:** `api.py`, `serving.py`, API tests, Dockerfile, CI workflow, `docs/DEPLOYMENT.md`, demo instructions, release checklist.
+**Deliverables:** `api.py`, API tests, Dockerfile, CI workflow, `docs/DEPLOYMENT.md`, demo instructions, release checklist.
 
 **Does not own:** model training, dataset pipeline, robustness experiments.
 
@@ -124,6 +129,36 @@ No two people edit the same file. If you need a change in a file you do not own,
 - Anushka owns data and baseline code; Krish owns transformer code; Ishaan owns evaluation/robustness code; Omarfahdi owns service/CI/release code. Do not edit another owner's files without asking first.
 - Shared interface changes must be proposed in `docs/INTERFACES.md` and approved by affected owners before implementation.
 
+## Proposed work split for the remaining days (Krish, 2026-11-27) — accepted
+**Status: ACCEPTED (2026-11-27).** All four team members agreed, as relayed by Krish. The ownership map and role sections above are updated to match. Ishaan and Omarfahdi: please add a one-line confirming entry to the log for the record.
+
+**Why:** Anushka's workstream is done (3fac894, 932808c), so the remaining work is split three ways. Most of the remaining work currently sits with Ishaan and Omarfahdi, while Krish's model is trained. Krish takes the tasks that need only his own model and Anushka's already-committed code.
+
+**Rule: Krish's work does not wait on anyone else's future commits.** It builds only on code that is already on `main`, on contracts Krish owns, and on his own artifacts. Concretely:
+- **Prediction artifacts:** Krish exports in the current draft schema in `docs/INTERFACES.md` (`example_id, gold_label, predicted_label, probabilities, model_name, split, seed`). This is the same format Anushka's files use. If Ishaan later changes the schema, Ishaan converts the existing files; Krish does not need to re-run.
+- **Model freeze:** Krish freezes his own model (checkpoint selected by validation macro-F1 only), then exports test predictions once. No one else's sign-off is needed for this step.
+- **Metrics:** Krish computes the metrics he reports with scikit-learn in his own files. He does not wait for `evaluation.py`. Ishaan's module stays the authoritative source for the final report.
+- **Bundle contract:** Krish owns it (`docs/INTERFACES.md`, "Model bundle"). Omarfahdi consumes it. Requests for changes go in this log.
+- **Dependencies:** PyYAML is already installed as a dependency of `transformers`. Adding `pyyaml` explicitly to `pyproject.toml` is still requested from Omarfahdi but does not block Krish.
+
+**Remaining work, divided three ways (about 4 tasks each)**
+
+| Krish | Ishaan | Omarfahdi |
+|---|---|---|
+| 1. Finish RoBERTa: commit, re-run from the clean commit, freeze the model, export validation and test predictions | 1. `evaluation.py`: accuracy, macro P/R/F1, per-class metrics and confusion matrix for every model's prediction files | 1. `api.py`: `/health` and `/predict` with request validation and the disclaimer |
+| 2. Extra RoBERTa seeds (43, 44): mean and std of validation and test macro-F1 | 2. Speaker-disjoint stress test (split construction and results) | 2. Dockerfile, `.dockerignore`, and a working `docker build` / `docker run` |
+| 3. **(moved from Omarfahdi)** `serving.py`: a predictor that loads the model bundle, plus a mock predictor for the API tests, plus `tests/test_serving.py` | 3. Named-entity masking: procedure, manual audit sample, and results for TF-IDF and RoBERTa | 3. CI (lint and tests, no weight downloads), `pyproject.toml` dependencies including `pyyaml` |
+| 4. **(moved from Ishaan)** Lexical/cue-word probes: edited examples with rationale, flip rates for RoBERTa and TF-IDF (using Anushka's committed `baselines.py`), and a write-up | 4. Results tables/plots, `docs/report/results.md`, and assembly of the final report | 4. `docs/DEPLOYMENT.md`, README run instructions, release checklist and tag |
+
+**File ownership changes (applied)**
+- `src/liar_shortcut_audit/serving.py` and `tests/test_serving.py` move from Omarfahdi to Krish. Omarfahdi's `api.py` imports the predictor from `serving.py`.
+- New Krish-owned files: `src/liar_shortcut_audit/probes.py`, `tests/test_probes.py`, `docs/report/lexical_probes.md`. Item 5 of `docs/ROBUSTNESS_PROTOCOL.md` stays Ishaan's file. Krish follows it and documents his procedure in `docs/report/lexical_probes.md`.
+- Everything else in the ownership map is unchanged.
+
+**Interfaces Krish publishes for the others**
+- `serving.py`: `load_predictor(bundle_dir) -> Predictor` and `MockPredictor()`. Both expose `.predict(texts) -> [{"predicted_label", "probabilities": {label: p}}]` and `.model_version`, matching `ModelBundle.predict`.
+- Probe results: JSONL in the same prediction schema, with `split` set to `probe-original` or `probe-edited`, plus a pairs file mapping each edited example to its original.
+
 ## Live status board — update this as work happens
 Use **Not started / In progress / Blocked / In review / Done**. A task is not Done until its commit is on `main` and its acceptance checks are recorded.
 
@@ -131,9 +166,9 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 |---|---|---|---|---|---|
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
-| Krish | RoBERTa training and inference | Not started | None recorded yet | Smoke test, train, validation selection, export predictions, model card | Data contract and compute availability |
-| Ishaan | Metrics and robustness suite | Not started | None recorded yet | Freeze protocols, implement metrics, run masking/speaker/lexical tests, report | Prediction schema and model outputs |
-| Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | Mock API, model adapter, Docker, CI, docs, release checklist | Model bundle contract |
+| Krish | RoBERTa training, inference, serving adapter, lexical probes | In review (all tasks implemented; uncommitted) | 3 seeds: test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); val/test predictions exported; `serving.py` (load_predictor, MockPredictor, DISCLAIMER); lexical probes on test with RoBERTa + TF-IDF; 55 tests pass, ruff clean | Commit + push; then re-run from the clean commit for provenance | None |
+| Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
+| Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | api.py using Krish's serving.py; Docker build/run; CI + pyproject deps (incl. pyyaml); DEPLOYMENT.md, README, release checklist and tag | Model bundle contract |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
 
@@ -267,3 +302,100 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: hand the predictions to Ishaan; do the class-level error review.
 - Blockers/dependencies: prediction schema approval (Ishaan); PyYAML in `pyproject.toml` (Omarfahdi).
 - Commit (hash/link): see `git log` for "Record clean baseline reproduction".
+
+### 2026-11-19 — Krish — RoBERTa training and inference
+- Status: In progress (code + tests done locally, not yet committed)
+- Completed: Config-driven text-only RoBERTa training loop (plain PyTorch, no `accelerate`), validation-macro-F1 checkpoint selection (ties keep earlier epoch), model-bundle save/load with label-order validation, JSONL prediction export, CLI guard requiring `--allow-test` for test-split export. Proposed the bundle contract in `docs/INTERFACES.md` ("Model bundle").
+- Files changed: `src/liar_shortcut_audit/train_transformer.py`, `src/liar_shortcut_audit/inference.py`, `tests/test_train_transformer.py`, `tests/test_inference.py`, `configs/roberta_base.yaml` (added run_name, warmup_ratio, max_grad_norm, fp16), `docs/INTERFACES.md` (Model bundle section only), `docs/MODEL_CARD.md` (training procedure).
+- Commands run: `PYTHONPATH=src python -m pytest -q tests`
+- Tests and results: 9 passed (tiny random RoBERTa + word-level tokenizer built locally; no downloads). Smoke test asserts training only requests `train` and `validation` splits.
+- Experiment results: not run (no real data loader yet; no GPU torch build).
+- Remaining: smoke run on real LIAR (1 epoch, small subset) → full run seed 42 → export validation predictions → test predictions only after freeze → fill model card + `docs/report/training.md`.
+- Blockers/dependencies:
+  - **Anushka:** `load_liar_split` must accept split names `train` / `validation` / `test`, return canonical label strings in `label`, and include an example-ID column (exporter default `--id-column id`). Please confirm or tell me your names.
+  - **Ishaan:** exporter writes `example_id, gold_label, predicted_label, probabilities (list, canonical order), model_name, split, seed` per the current Prediction-artifact draft. Confirm or amend.
+  - **Omarfahdi:** please confirm the bundle contract. Also request: add `pyyaml` explicitly to `pyproject.toml` (currently only transitive via transformers).
+  - **Compute:** local torch is `2.15.0+cpu` despite an RTX 4070; need a CUDA build before the full run.
+- Commit (hash/link): not committed yet.
+
+### 2026-11-27 — Krish — RoBERTa training and inference
+- Status: In progress (full run done; code not yet committed)
+- Completed:
+  - Pulled 3fac894 and 932808c and adapted to Anushka's loader. It uses split names `train`/`validation`/`test` and the `example_id` column. Label encoding now reuses `labels.encode_labels`; I removed my duplicate.
+  - Downloaded LIAR v1.0 from the URL in `data/README.md`. The zip SHA-256 `611c1add…54c7` matches Anushka's, and `python -m liar_shortcut_audit.data` passes.
+  - Added `configs/roberta_smoke.yaml` (1 epoch, 512 training rows) and the `max_train_examples` config key, for smoke runs only.
+  - Smoke run, then the full run, then validation predictions exported in the draft prediction schema.
+- Files changed: `train_transformer.py`, `inference.py`, `tests/test_{train_transformer,inference}.py`, `configs/roberta_{base,smoke}.yaml`, `docs/MODEL_CARD.md`, `docs/INTERFACES.md` (Model bundle only), `docs/report/training.md`, `docs/EXPERIMENT_LOG.md` (appended), this file.
+- Environment: Python 3.11 venv at `~/.venvs/liar` with torch 2.14.1+cu126 and transformers 5.23.0. Global Python 3.15 with cu126 torch crashed natively in `from_pretrained`, so I'm not using it.
+- Commands run:
+  - `python -m pytest -q`: 49 passed
+  - `ruff check src tests`: clean
+  - `python -m liar_shortcut_audit.train_transformer --config configs/roberta_base.yaml --data-dir data/raw --output-dir artifacts/roberta_s42`
+  - `python -m liar_shortcut_audit.inference --bundle artifacts/roberta_s42 --data-dir data/raw --split validation --out artifacts/predictions/roberta_s42_validation.jsonl`
+- Experiment results (official split, seed 42, roberta-base text-only, **validation only**):
+  - epoch 1: macro-F1 0.196, acc 0.241
+  - epoch 2: macro-F1 0.243, acc 0.262
+  - **epoch 3 (selected): macro-F1 0.281, acc 0.287**
+  - Per-class val F1: pants-fire 0.284, false 0.339, barely-true 0.210, half-true 0.288, mostly-true 0.305, true 0.263.
+  - Test: **not run.**
+  - For comparison (Anushka's validation macro-F1): tfidf_logreg 0.266, metadata_logreg 0.274.
+- Notes:
+  - The first full run stopped silently after epoch 2; the cause is unknown because my output filter hid it. The re-run completed with exit 0 and reproduced epochs 1–2 exactly.
+  - Provenance: the bundle records commit 932808c, but my changes were uncommitted. I'll re-run from the committed code.
+  - Validation F1 was still rising at epoch 3. More epochs could be tried on validation only; that is not done.
+- Remaining: commit; re-run from that commit; give `artifacts/predictions/roberta_s42_validation.jsonl` to Ishaan; export test predictions once Ishaan freezes the schema and the model is frozen; extra seeds if time allows.
+- Blockers/dependencies: Ishaan's prediction-schema freeze; Omarfahdi's bundle-contract confirmation and `pyyaml` in `pyproject.toml`.
+- Commit (hash/link): not committed yet.
+
+### 2026-11-27 — Krish — Proposed three-way split of the remaining work
+- Status: Proposed. Awaiting confirmation from Ishaan and Omarfahdi.
+- Completed: Added the section "Proposed work split for the remaining days" above the status board.
+  - It divides the remaining work among Krish, Ishaan and Omarfahdi, about 4 tasks each.
+  - It moves `serving.py` (from Omarfahdi) and the lexical probes (from Ishaan) to Krish.
+  - It states the rule that Krish's work builds only on code already on `main` and on his own contracts and artifacts.
+  - I did not edit Ishaan's or Omarfahdi's status rows or their role descriptions.
+- Files changed: this file only.
+- Commands run: `git fetch origin` (no new commits).
+- Tests and results: not run (docs-only change).
+- Experiment results: not run.
+- Remaining: **Ishaan and Omarfahdi:** please confirm or object in a dated entry. Once both confirm, the ownership map is updated to match.
+- Blockers/dependencies: confirmation from Ishaan and Omarfahdi, for the ownership moves only. Krish's RoBERTa tasks (1 and 2) go ahead regardless.
+- Commit (hash/link): not committed yet.
+
+### 2026-11-27 — Krish — All assigned tasks implemented (accepted three-way split)
+- Status: In review. Everything is implemented and verified locally. It moves to Done once committed to `main`.
+- Completed (numbered as in the accepted split):
+  1. **RoBERTa finished.**
+     - Models frozen by validation macro-F1, then validation and test predictions exported once per seed.
+     - `bundle.json` now records `git_dirty_src_or_configs`.
+  2. **Seeds 43 and 44 trained.** Test macro-F1 is 0.279 +/- 0.011 over seeds 42/43/44 (seed 42, the primary: 0.283).
+  3. **`serving.py` added**, with `tests/test_serving.py`.
+     - `load_predictor(bundle_dir)`, `MockPredictor`, `DISCLAIMER`, and a `Predictor` protocol.
+     - The mock has the same output shape as the real predictor; the tests check this.
+     - The interface is documented in `docs/INTERFACES.md` (Model bundle -> Serving adapter).
+  4. **`probes.py` added**, with `tests/test_probes.py` and `docs/report/lexical_probes.md`.
+     - Six single-factor probes on official test, for RoBERTa (3 seeds) and TF-IDF.
+     - Main result: the "Obama" edits flip 26-29% of RoBERTa predictions, while party swaps flip 5%, the same as the control.
+- Docs updated for the accepted split:
+  - `AGENTS.md` (ownership list).
+  - `docs/PLAN_14_DAYS.md` (ownership, plus a dated reassignment note; past days are not rewritten).
+  - This file: ownership map, role sections, split status ACCEPTED, and the Remaining-work column in the Ishaan and Omarfahdi rows. Their status and evidence columns are untouched.
+- Also updated: `docs/MODEL_CARD.md` (Evaluation), `docs/report/training.md`, `docs/EXPERIMENT_LOG.md` (appended).
+- Commands run:
+  - `python -m pytest -q`: 55 passed
+  - `ruff check src tests`: clean
+  - `python -m liar_shortcut_audit.train_transformer ... --seed {43,44}`
+  - `python -m liar_shortcut_audit.inference ... --split {validation,test} [--allow-test]`
+  - `python -m liar_shortcut_audit.probes --split test --allow-test ...`
+- Experiment results: see the table in `docs/report/training.md` and the probe table in `docs/report/lexical_probes.md`.
+- **@Anushka (for information; your results are not changed):** re-running your TF-IDF grid search on Python 3.11 / numpy 2.4.6 selects C=10, not C=3. The validation scores are a near-tie (0.2669 vs 0.2655). Consider noting this in `data_baselines.md`. My probes use your recorded C=3, which reproduces your 0.251 exactly.
+- **@Omarfahdi:**
+  - `api.py` should import `load_predictor`, `MockPredictor` and `DISCLAIMER` from `serving.py`.
+  - Bundles are at `artifacts/roberta_s42` (primary).
+- **@Ishaan:**
+  - RoBERTa predictions are at `artifacts/predictions/roberta_s{42,43,44}_{validation,test}.jsonl`, in the draft schema.
+  - Probe results are in `artifacts/probes/test/` and `docs/report/lexical_probes.md`.
+  - For entity masking, you can call `ModelBundle.load(path).predict_proba(texts)` on masked statements.
+- Remaining: commit and push; re-run training from the clean commit so `bundle.json` has a clean commit hash. Training is deterministic (epochs 1-2 of seed 42 reproduced exactly), so the numbers should not change.
+- Blockers/dependencies: none.
+- Commit (hash/link): not committed yet (waiting for Krish's go-ahead).

@@ -22,9 +22,11 @@ Build a reproducible six-class LIAR statement classifier and audit shortcut reli
 ## Ownership boundaries
 Follow the assignments in `docs/TEAM_HANDOFF.md`:
 - Anushka: data ingestion, schema, labels, split integrity, classical and metadata baselines.
-- Krish: RoBERTa text-only training, inference, model bundle, training documentation.
-- Ishaan: metrics, robustness experiments, plots, results report.
-- Omarfahdi: FastAPI, serving adapter, Docker, CI, release integration.
+- Krish: RoBERTa text-only training, inference, model bundle, serving predictor adapter, lexical/cue-word probes, training documentation.
+- Ishaan: metrics, speaker-disjoint and entity-masking robustness experiments, plots, results report.
+- Omarfahdi: FastAPI, Docker, CI, release integration.
+
+(Updated 2026-11-27 by team agreement: the serving adapter and the lexical probes moved to Krish.)
 
 Do not make Krish responsible for implementing, testing, or integrating every workstream. Each owner is accountable for their own implementation, tests, documentation, PR, and handoff. Omarfahdi coordinates application integration and release engineering. Cross-owner work requires explicit coordination.
 
