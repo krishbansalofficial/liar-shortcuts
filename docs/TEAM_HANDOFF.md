@@ -469,7 +469,7 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   1. `gh release download model-roberta-s42 -D artifacts`
   2. Check the hash: `sha256sum artifacts/roberta_s42.zip` (Windows: `certutil -hashfile artifacts\roberta_s42.zip SHA256`). It must match the value above.
   3. Unzip into `artifacts/`: `cd artifacts && unzip roberta_s42.zip` (or `python -m zipfile -e roberta_s42.zip .`). You should get `artifacts/roberta_s42/model.safetensors`, `config.json`, `tokenizer.json`, `tokenizer_config.json`, `bundle.json`, `training_summary.json`.
-  4. Run it: `LIAR_MODEL_BUNDLE=artifacts/roberta_s42 make api`, or `make docker-run BUNDLE=$PWD/artifacts/roberta_s42`. `/health` should report `roberta-base@d9114514416f`.
+  4. Run it: `LIAR_MODEL_BUNDLE=artifacts/roberta_s42 make api`, or `make docker-run BUNDLE=$PWD/artifacts/roberta_s42`. `/health` should report `roberta-base-text-only@d9114514416f`.
 - Commands run: `python -m zipfile -c roberta_s42.zip roberta_s42`; `gh release create model-roberta-s42`; `gh release upload model-roberta-s42 artifacts/roberta_s42.zip`; re-downloaded with `gh release download` and checked that the sha256 matches.
 - Experiment results: not run (no new results).
 - Remaining: none. Seeds 43/44 can be shared the same way if anyone needs them.
@@ -486,3 +486,25 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: release checklist in `docs/DEPLOYMENT.md` and the v1.0.0 tag on Dec 1, once every status row is Done.
 - Blockers/dependencies: none for my workstream. The tag waits on the other workstreams.
 - Commit (hash/link): see `git log` for "Verify real RoBERTa bundle in Docker".
+
+### 2026-11-29 — Krish — `roberta_s43` and `roberta_s44` bundles shared
+- Status: Done. Same method as `roberta_s42` (entry above): GitHub Release files on the private repo, not in Git history.
+- Completed:
+  | Seed | Release | File(s) | sha256 of the zip |
+  |---|---|---|---|
+  | 43 | [model-roberta-s43](https://github.com/krishbansalofficial/liar-shortcuts/releases/tag/model-roberta-s43) | `roberta_s43.zip.part0` … `part4` (rejoin first; 502,188,053 bytes joined, uncompressed zip) | `06eaf6ef59c067b6eb6ed574e0c71d1fb8871e5788e12ff4b8cc4ca4444a2b1e` |
+  | 44 | [model-roberta-s44](https://github.com/krishbansalofficial/liar-shortcuts/releases/tag/model-roberta-s44) | `roberta_s44.zip` (434,460,849 bytes) | `8fa668192ec121e0f5649414440e920483ad16c385a4a95bdc461fa0b7423e31` |
+  - Provenance for both: `bundle.json` has `git_commit` d9114514416f, `git_dirty_src_or_configs: false`.
+  - Why s43 is split: the single ~500 MB upload failed 10 times with `tls: bad record MAC` on my connection (s42 and s44 went through). 100 MB parts uploaded fine.
+- How to download (from the repo root):
+  1. s44: `gh release download model-roberta-s44 -D artifacts`
+  2. s43: `gh release download model-roberta-s43 -D artifacts`, then rejoin:
+     - bash: `cat artifacts/roberta_s43.zip.part{0..4} > artifacts/roberta_s43.zip`
+     - Windows cmd: `copy /b artifacts\roberta_s43.zip.part0+artifacts\roberta_s43.zip.part1+artifacts\roberta_s43.zip.part2+artifacts\roberta_s43.zip.part3+artifacts\roberta_s43.zip.part4 artifacts\roberta_s43.zip`
+  3. Check the hash against the table (`sha256sum` or `certutil -hashfile <zip> SHA256`).
+  4. `cd artifacts && unzip roberta_s43.zip && unzip roberta_s44.zip` (or `python -m zipfile -e <zip> .`).
+- Commands run: `python -m zipfile -c` (s44), `zipfile.ZIP_STORED` + 100 MB split (s43), `gh release create` / `gh release upload`. Verified by downloading again: s44 hash matches; s43 parts rejoined match the hash and pass `python -m zipfile -t`.
+- Experiment results: not run (no new results).
+- Remaining: none.
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Share roberta_s43 and roberta_s44 bundles".
