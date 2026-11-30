@@ -101,4 +101,28 @@ predictor.model_version   # str
 Suggested environment variable for the bundle path: `LIAR_MODEL_BUNDLE` (the API owner decides).
 
 ## API
-POST /predict accepts {"statement":"A sample political claim."}. Response includes predicted_label, probabilities keyed by label, model_version and disclaimer. This is classification, not source retrieval or fact verification.
+**Status: implemented (Omarfahdi, 2026-11-29).** Owner: Omarfahdi. Code: `src/liar_shortcut_audit/api.py`; tests: `tests/test_api.py`. This is classification, not source retrieval or fact verification.
+
+Predictor selection at startup (via Krish's `serving.py` only):
+
+| Env var | Effect |
+|---|---|
+| `LIAR_USE_MOCK=1` | `MockPredictor()`; no weights (demos, CI smoke test). Takes precedence. |
+| `LIAR_MODEL_BUNDLE=<dir>` | `load_predictor(<dir>)`. A bad path or invalid bundle stops startup with the loader's error. |
+| `LIAR_DEVICE` | Optional `cpu` / `cuda` passed to `load_predictor`. |
+| neither set | Service starts; `/health` reports `no_model`; `/predict` returns 503. |
+
+`GET /health` -> 200:
+```json
+{"status": "ok", "model_loaded": true, "model_version": "roberta-base@d911451...",
+ "api_version": "0.1.0", "labels": ["pants-fire", "false", "barely-true", "half-true", "mostly-true", "true"]}
+```
+`status` is `"no_model"` (and `model_version` null) when no predictor is configured.
+
+`POST /predict`, body `{"statement": "A sample political claim."}`:
+- `statement` is required, a string, 1–2000 characters, and not blank. Leading/trailing whitespace is stripped before inference.
+- Any other field (e.g. `speaker`) is rejected with 422: the served model is text-only.
+- 200 response: `predicted_label` (str), `probabilities` (all six labels, canonical order, sum to 1), `model_version` (str), `disclaimer` (`serving.DISCLAIMER`).
+- 422 for invalid input; 503 if no model is loaded.
+
+Interactive docs are at `/docs` (OpenAPI schema at `/openapi.json`).

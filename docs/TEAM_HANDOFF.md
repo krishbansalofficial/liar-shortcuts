@@ -168,7 +168,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
-| Omarfahdi | FastAPI, Docker, CI, release | Not started | None recorded yet | api.py using Krish's serving.py; Docker build/run; CI + pyproject deps (incl. pyyaml); DEPLOYMENT.md, README, release checklist and tag | Model bundle contract |
+| Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI adds CPU torch, offline Hub, Docker smoke job; `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Confirm CI green on GitHub; serve real `roberta_s42` in Docker (need the bundle from Krish); run release checklist and tag v1.0.0 on Dec 1 | `roberta_s42` bundle copy from Krish (for release verification only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
 
@@ -425,3 +425,29 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: none assigned. I'll answer bundle and serving questions from Ishaan and Omarfahdi.
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Fix probe edit detection and check model head labels".
+
+### 2026-11-29 — Omarfahdi — FastAPI, Docker, CI, release
+- Status: In review. Tasks 1–3 of the accepted split are done; task 4 docs are done, the release tag is pending (Dec 1).
+- Confirms the accepted three-way split (2026-11-27) and Krish's bundle and serving contract. `api.py` imports only `DISCLAIMER`, `MockPredictor`, `Predictor` and `load_predictor` from `serving.py`.
+- Completed:
+  1. **`api.py`**: `GET /health`, `POST /predict` with request validation (statement only, 1–2000 chars, not blank, extra fields such as `speaker` rejected) and the disclaimer on every prediction. Predictor chosen at startup: `LIAR_USE_MOCK=1` -> mock; `LIAR_MODEL_BUNDLE=<dir>` -> `load_predictor`; neither -> `/health` says `no_model` and `/predict` returns 503. A bad bundle path fails startup. `create_app(predictor=...)` lets tests inject the mock. Contract written in `docs/INTERFACES.md` (API section).
+  2. **Docker**: CPU-only torch, non-root user, `HEALTHCHECK`, Hub offline, bundle mounted read-only at `/model`. `.dockerignore` excludes data, artifacts, weights, tests and docs.
+  3. **CI**: CPU torch install, `HF_HUB_OFFLINE=1`, lint + tests, then a Docker build and container smoke test (mock). `pyproject.toml`: added `pyyaml>=6` (requested by Anushka and Krish).
+  4. **Docs**: `docs/DEPLOYMENT.md` (run commands, example request/response, CI, release checklist), README quick start, `docs/report/deployment.md`. Makefile targets: `install-cpu`, `api-mock`, `docker-build`, `docker-run`, `docker-run-mock`. `.env.example` uses `LIAR_MODEL_BUNDLE`.
+- Files changed: `src/liar_shortcut_audit/api.py`, `tests/test_api.py`, `pyproject.toml`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`, `.env.example`, `.github/workflows/ci.yml`, `README.md`, `docs/DEPLOYMENT.md`, `docs/INTERFACES.md` (API section only), `docs/report/deployment.md`, this file (own row + this entry).
+- Commands run:
+  - `HF_HUB_OFFLINE=1 python -m pytest -q`: 74 passed
+  - `ruff check src tests`: clean
+  - `docker build -t liar-shortcut-audit:latest .`: succeeded (about 2.3 GB)
+  - `docker run` with `LIAR_USE_MOCK=1`, with a tiny locally built bundle mounted at `/model`, with `LIAR_MODEL_BUNDLE=` (no model), and with nothing mounted; `curl` against `/health` and `/predict`
+- Tests and results: all API tests pass. Container: mock and tiny bundle -> `/health` ok, `/predict` 200 with six probabilities and the disclaimer, blank statement 422; no model -> `no_model` and 503; nothing mounted -> startup fails as designed.
+- Experiment results: not run (no model results are produced by this workstream).
+- Environment: macOS arm64, Python 3.12 venv, torch 2.15.0 (CPU), transformers 5.24.1, fastapi 0.165.0.
+- Remaining:
+  - Confirm the GitHub Actions run is green after this push.
+  - Serve the real `roberta_s42` bundle in Docker (release checklist item).
+  - Run the release checklist in `docs/DEPLOYMENT.md` and tag `v1.0.0` on Dec 1, after every row is Done.
+- Blockers/dependencies:
+  - **@Krish:** please share a copy of `artifacts/roberta_s42` (or run `make docker-build && make docker-run` against it and record the `/health` output here) so the real-model container can be verified before the tag.
+  - **@everyone:** `datasets` and `evaluate` are in `pyproject.toml` but nothing imports them. I left them in. Tell me if they can be removed (smaller image).
+- Commit (hash/link): see `git log` for "Add FastAPI service, Docker image, CI and deployment docs".
