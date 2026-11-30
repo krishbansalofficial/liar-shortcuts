@@ -168,7 +168,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
-| Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Serve real `roberta_s42` in Docker (need the bundle from Krish); run release checklist and tag v1.0.0 on Dec 1 | `roberta_s42` bundle copy from Krish (for release verification only) |
+| Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); real `roberta_s42` served in Docker (2026-11-30); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Run release checklist and tag v1.0.0 on Dec 1, once every row is Done | Other workstreams finishing (release tag only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
 
@@ -475,3 +475,14 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: none. Seeds 43/44 can be shared the same way if anyone needs them.
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Share roberta_s42 bundle via GitHub Release".
+
+### 2026-11-30 — Omarfahdi — Real model served in Docker (blocker cleared)
+- Status: In review. Only the release checklist and the v1.0.0 tag (Dec 1) remain.
+- Completed: thanks @Krish. Downloaded `roberta_s42.zip` from the `model-roberta-s42` release; sha256 `d4ede54c…1922` matches Krish's entry; zip entries checked (all under `roberta_s42/`). `bundle.json`: `git_commit` d9114514416f, `git_dirty_src_or_configs: false`. Ran the image with the bundle mounted read-only at `/model`.
+- Results: `/health` -> `ok`, `model_version` `roberta-base-text-only@d9114514416f`; Docker health check `healthy`; `/predict` 200 on three sample statements (six probabilities summing to 1, disclaimer present); blank statement 422. Service ready in about 4 s (CPU, macOS arm64).
+- Note: the model version string is `roberta-base-text-only@…` (from `bundle.json` `model_name`), not `roberta-base@…`. Fixed in my docs (`DEPLOYMENT.md`, `INTERFACES.md` API section, `docs/report/deployment.md`).
+- Commands run: `gh release download model-roberta-s42 -D artifacts`; `shasum -a 256`; `python -m zipfile -e`; `docker build`; `docker run -p 127.0.0.1:8000:8000 -v $PWD/artifacts/roberta_s42:/model:ro`; `curl` on `/health` and `/predict`.
+- Experiment results: not run (sample predictions are a smoke test, not an evaluation).
+- Remaining: release checklist in `docs/DEPLOYMENT.md` and the v1.0.0 tag on Dec 1, once every status row is Done.
+- Blockers/dependencies: none for my workstream. The tag waits on the other workstreams.
+- Commit (hash/link): see `git log` for "Verify real RoBERTa bundle in Docker".

@@ -70,7 +70,7 @@ Tick each item with evidence (command output or commit) in `docs/TEAM_HANDOFF.md
 - [ ] CI is green on the commit to be tagged (test and docker jobs).
 - [ ] Clean checkout: `git clone` -> `make install-cpu` -> `make lint` -> `make test` all pass.
 - [ ] `make docker-build` succeeds from the clean checkout.
-- [ ] Container serves the real bundle: `make docker-run BUNDLE=.../roberta_s42`; `/health` shows `roberta-base@<commit>`; `/predict` returns six probabilities summing to 1 and the disclaimer.
+- [ ] Container serves the real bundle: `make docker-run BUNDLE=.../roberta_s42`; `/health` shows `roberta-base-text-only@<commit>`; `/predict` returns six probabilities summing to 1 and the disclaimer.
 - [ ] The bundle's `bundle.json` has `git_dirty_src_or_configs: false`.
 - [ ] No data, weights, secrets or `.env` in Git: `git ls-files | grep -E '\.(safetensors|bin|pt)$|^data/raw|^artifacts/|\.env$'` is empty.
 - [ ] Final report (Ishaan), model card (Krish), data dictionary (Anushka) and this file are up to date.
@@ -79,4 +79,4 @@ Tick each item with evidence (command output or commit) in `docs/TEAM_HANDOFF.md
 
 ## Known limitations
 - CPU inference only in the image. One statement per request; no batching, auth or rate limiting. This is a demo service, not a production deployment.
-- The image does not contain a model. The real-bundle path has been verified with a tiny locally built bundle; it must be re-verified with `roberta_s42` before release (see checklist).
+- The image does not contain a model. Get the bundle from the GitHub Release `model-roberta-s42` (download steps: Krish's 2026-11-29 entry in `docs/TEAM_HANDOFF.md`). Serving it was verified on 2026-11-30; re-check it on the release commit (see checklist).

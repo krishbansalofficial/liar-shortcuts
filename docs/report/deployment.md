@@ -17,8 +17,8 @@ Owner: Omarfahdi. Status: implemented and verified locally (2026-11-29). Operati
   - Tiny locally built bundle mounted at `/model`: `/health` ok (`tiny-docker@deadbeefcafe`); `/predict` 200. This exercises the real `load_predictor` path in the container. The tiny model has random weights, so its predictions are meaningless.
   - No bundle configured: `/health` `no_model`; `/predict` 503.
   - Default `/model` with nothing mounted: startup fails with "Application startup failed".
-- **Not yet verified:** serving the real `roberta_s42` bundle. The bundles are on Krish's machine (outside Git). This is a release-checklist item.
-- **Not yet verified:** the GitHub Actions run itself (it runs on the first push).
+- Real model (2026-11-30): `roberta_s42` from the GitHub Release `model-roberta-s42` (zip sha256 matches Krish's entry) mounted at `/model`. `/health` ok, `roberta-base-text-only@d9114514416f`; Docker health check `healthy`; `/predict` 200 on three sample statements with probabilities summing to 1 and the disclaimer; blank statement 422. Ready in about 4 s on CPU.
+- GitHub Actions run 46328750882 on 00444e3: `test` and `docker` jobs passed.
 
 ## Limitations
 CPU-only image, one statement per request, no authentication or rate limiting. It is a demonstration service for a research prototype.

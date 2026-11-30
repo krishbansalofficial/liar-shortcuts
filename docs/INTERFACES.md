@@ -114,7 +114,7 @@ Predictor selection at startup (via Krish's `serving.py` only):
 
 `GET /health` -> 200:
 ```json
-{"status": "ok", "model_loaded": true, "model_version": "roberta-base@d911451...",
+{"status": "ok", "model_loaded": true, "model_version": "roberta-base-text-only@d9114514416f",
  "api_version": "0.1.0", "labels": ["pants-fire", "false", "barely-true", "half-true", "mostly-true", "true"]}
 ```
 `status` is `"no_model"` (and `model_version` null) when no predictor is configured.
