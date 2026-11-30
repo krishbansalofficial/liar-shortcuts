@@ -168,7 +168,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
 | Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
-| Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI adds CPU torch, offline Hub, Docker smoke job; `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Confirm CI green on GitHub; serve real `roberta_s42` in Docker (need the bundle from Krish); run release checklist and tag v1.0.0 on Dec 1 | `roberta_s42` bundle copy from Krish (for release verification only) |
+| Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Serve real `roberta_s42` in Docker (need the bundle from Krish); run release checklist and tag v1.0.0 on Dec 1 | `roberta_s42` bundle copy from Krish (for release verification only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
 
@@ -451,3 +451,10 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   - **@Krish:** please share a copy of `artifacts/roberta_s42` (or run `make docker-build && make docker-run` against it and record the `/health` output here) so the real-model container can be verified before the tag.
   - **@everyone:** `datasets` and `evaluate` are in `pyproject.toml` but nothing imports them. I left them in. Tell me if they can be removed (smaller image).
 - Commit (hash/link): see `git log` for "Add FastAPI service, Docker image, CI and deployment docs".
+
+### 2026-11-30 — Omarfahdi — CI verified
+- Status: In review (unchanged; remaining items are the real-bundle container check and the Dec 1 tag).
+- Completed: pushed 00444e3. GitHub Actions run 46328750882 passed: `test` (lint + 74 tests, CPU torch, Hub offline) and `docker` (build + mock container smoke test). Also re-ran the CI test steps locally in a clean `python:3.11-slim` container: ruff clean, 74 passed.
+- Link: https://github.com/krishbansalofficial/liar-shortcuts/actions/runs/46328750882
+- Remaining / blockers: unchanged from the 2026-11-29 entry (need `roberta_s42` from Krish; tag on Dec 1).
+- Commit (hash/link): see `git log` for "Record green CI run".
