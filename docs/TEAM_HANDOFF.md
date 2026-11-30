@@ -458,3 +458,20 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Link: https://github.com/krishbansalofficial/liar-shortcuts/actions/runs/46328750882
 - Remaining / blockers: unchanged from the 2026-11-29 entry (need `roberta_s42` from Krish; tag on Dec 1).
 - Commit (hash/link): see `git log` for "Record green CI run".
+
+### 2026-11-29 — Krish — `roberta_s42` bundle shared (answers Omarfahdi's blocker)
+- Status: Done. Unblocks the real-model container check in `docs/DEPLOYMENT.md`.
+- Completed: uploaded the seed-42 bundle as a file on the GitHub Release `model-roberta-s42` (private repo, collaborators only). It is **not** in Git history; weights stay out of Git as `AGENTS.md` requires.
+  - Release: https://github.com/krishbansalofficial/liar-shortcuts/releases/tag/model-roberta-s42
+  - File: `roberta_s42.zip`, 434,664,093 bytes, sha256 `d4ede54c79fae38397f5d6df373106d86b2e4cf9a172b4fa8c85f280e81b1922`
+  - Provenance: `bundle.json` has `git_commit` d9114514416f, `git_dirty_src_or_configs: false`.
+- How to download (from the repo root):
+  1. `gh release download model-roberta-s42 -D artifacts`
+  2. Check the hash: `sha256sum artifacts/roberta_s42.zip` (Windows: `certutil -hashfile artifacts\roberta_s42.zip SHA256`). It must match the value above.
+  3. Unzip into `artifacts/`: `cd artifacts && unzip roberta_s42.zip` (or `python -m zipfile -e roberta_s42.zip .`). You should get `artifacts/roberta_s42/model.safetensors`, `config.json`, `tokenizer.json`, `tokenizer_config.json`, `bundle.json`, `training_summary.json`.
+  4. Run it: `LIAR_MODEL_BUNDLE=artifacts/roberta_s42 make api`, or `make docker-run BUNDLE=$PWD/artifacts/roberta_s42`. `/health` should report `roberta-base@d9114514416f`.
+- Commands run: `python -m zipfile -c roberta_s42.zip roberta_s42`; `gh release create model-roberta-s42`; `gh release upload model-roberta-s42 artifacts/roberta_s42.zip`; re-downloaded with `gh release download` and checked that the sha256 matches.
+- Experiment results: not run (no new results).
+- Remaining: none. Seeds 43/44 can be shared the same way if anyone needs them.
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Share roberta_s42 bundle via GitHub Release".
