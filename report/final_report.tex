@@ -127,7 +127,19 @@ as LIME \citep{ribeiro2016lime} and integrated gradients \citep{sundararajan2017
 explain individual predictions; we planned to use them but did not
 (Section~\ref{sec:deviations}).
 
-\todo{Anushka: add 2--4 papers on LIAR follow-ups or speaker/metadata effects in fact-checking, with full BibTeX entries.}
+\paragraph{Follow-up work on \liar{} and metadata.} Several follow-ups found that
+information outside the statement drives much of the performance on \liar{}.
+\citet{karimi2018multisource} combine statement text with speaker metadata and
+credit history and report clear gains over text alone. \citet{alhindi2018evidence}
+release \textsc{LIAR-PLUS}, which adds the fact-checker's justification for each
+rating, and show that this evidence helps far more than the statement itself.
+\citet{rashkin2017shades} analyse the language of PolitiFact-rated statements and
+find stylistic cues that correlate with the rating but are weak predictors on their
+own. Closest to our question, \citet{schuster2019debiasing} show that fact-verification
+models on FEVER can predict labels from the claim alone using give-away phrases, and
+build a test set without those cues. We ask the same kind of question for \liar{}:
+how much of a model's score comes from who is speaking and which words appear, rather
+than from what the statement claims.
 
 % =====================================================================
 \section{Data}\label{sec:data}
@@ -180,7 +192,29 @@ Two properties matter for the shortcut question.
         cannot remove this cross-split leakage.
 \end{itemize}
 
-\todo{Anushka: optional -- add 1 example statement per label from train (not test), or a short paragraph on subject/party distribution, if space is needed.}
+Table~\ref{tab:examples} shows one training statement per label. The statements are
+short and rarely contain the evidence needed to judge them, which is one reason
+text-only models struggle on this task. Metadata is often missing: the speaker's job
+is empty for 28\% of training rows and the state for 22\%.
+
+\begin{table}[H]
+\centering
+\caption{One training example per label (never from test).}
+\label{tab:examples}
+\small
+\begin{tabular}{p{0.16\linewidth}p{0.55\linewidth}p{0.2\linewidth}}
+\toprule
+Label & Statement & Speaker\\
+\midrule
+pants-fire & Obamacare will provide insurance to all non-U.S. residents, even if they are here illegally. & chain-email\\
+false & President Barack Obama took exactly none of his own deficit reduction commissions ideas. Not one. & john-boehner\\
+barely-true & Jim Dunnam has not lived in the district he represents for years now. & republican-party-texas\\
+half-true & The economic turnaround started at the end of my term. & charlie-crist\\
+mostly-true & The United States has the highest corporate tax rate in the free world. & eric-bolling\\
+true & Hillary Clinton in 2005 co-sponsored legislation that would jail flag burners. & blog-posting\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % =====================================================================
 \section{Methods}\label{sec:methods}
@@ -213,7 +247,10 @@ For each linear model we search the inverse regularisation strength
 $C \in \{0.01, 0.03, 0.1, 0.3, 1, 3, 10\}$ and class weighting
 $\in\{\text{none},\text{balanced}\}$ on validation macro-F1. Re-running the
 pipeline produces byte-identical prediction files. The full run takes about
-5.5 minutes on a laptop CPU.
+5.5 minutes on a laptop CPU. Grid-search results are close at the top: on a second
+machine (Python 3.11, NumPy 2.4.6) the TF-IDF search selects $C{=}10$ instead of
+$C{=}3$, with validation macro-F1 of 0.2669 vs.\ 0.2655. We report the $C{=}3$ model,
+which is the one used by all downstream probes.
 
 \subsection{Text-only RoBERTa}
 % OWNER: Krish
@@ -334,6 +371,32 @@ where, predicts the historical rating about as well as a bag of words over what 
 said. RoBERTa improves on both by about 0.03 macro-F1. That gap is roughly three
 seed standard deviations; it is suggestive, but we did not run a significance test.
 
+\paragraph{Why the models rank this way.}
+\emph{RoBERTa vs.\ TF-IDF.} Statements average only 18 tokens, so a bag of n-grams
+sees very little evidence per example, and any n-gram not seen in training
+contributes nothing. RoBERTa starts from a model pretrained on a large text corpus,
+so it can relate paraphrases, handle negation (``did not'', ``never'') and use word
+order. This gives a consistent but small gain (0.279 vs.\ 0.251), and the gain stays
+small because the rating depends on facts that are not in the statement, which no
+text-only model can check.
+
+\emph{Metadata vs.\ text.} A model that never reads the statement ties TF-IDF
+because 84\% of test statements come from speakers seen in training, and many
+sources have a strong rating tendency (for example \texttt{chain-email} for
+\emph{pants-fire}). When speakers are held out, the metadata model loses the most of
+any model (Section~\ref{sec:speaker}), which confirms that part of its score comes
+from recognising the speaker.
+
+\emph{SVM vs.\ logistic regression.} The selected SVM uses no class weighting and
+almost gives up on \emph{barely-true} (test F1 0.10, against 0.24 for logistic
+regression with balanced weights). With six closely spaced labels, a model that
+neglects one class loses macro-F1 quickly.
+
+\emph{Why every model is weak.} The six labels are ordered and neighbouring ratings
+differ by an editor's judgement about context and degree, so all models confuse
+adjacent classes. The original \liar{} text-only CNN reached about 27\% accuracy
+\citep{wang2017liar}; our TF-IDF (25.1\%) and RoBERTa (29.3\%) are in the same range.
+
 \subsection{Errors and seed variance}
 % OWNER: Ishaan
 \paragraph{Where the errors are.} Table~\ref{tab:perclass} gives per-class F1 and
@@ -429,7 +492,30 @@ with text-only models as if they were ordinary metadata. This also means the
 metadata-only result shows that speaker information is \emph{available} as a
 shortcut in \liar{}; it does not show that the text models use it.
 
-\todo{Anushka: optional -- 2--3 sentences on how large the gain from credit counts is per class, or a feature-weight table, if space allows.}
+Table~\ref{tab:creditgain} shows where the credit counts help. The largest gain is on
+\emph{barely-true} (+0.31 F1), and the smallest is on \emph{true} (+0.02). \liar{}
+has no credit column for \emph{true}, so there is no count of past \emph{true} ratings
+to leak, which is exactly the pattern leakage predicts. The seen/unseen split of the
+official test set confirms it: on unseen speakers this model's macro-F1 collapses
+from 0.416 to 0.192 (Table~\ref{tab:seen}).
+
+\begin{table}[H]
+\centering
+\caption{Test F1 per class for metadata-only vs.\ metadata + credit counts.}
+\label{tab:creditgain}
+\begin{tabular}{lccc}
+\toprule
+Class & Metadata only & + credit & Gain\\
+\midrule
+pants-fire  & 0.275 & 0.312 & +0.04\\
+false       & 0.290 & 0.423 & +0.13\\
+barely-true & 0.138 & 0.448 & +0.31\\
+half-true   & 0.260 & 0.417 & +0.16\\
+mostly-true & 0.288 & 0.422 & +0.13\\
+true        & 0.239 & 0.258 & +0.02\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Controlled lexical probes}\label{sec:probes}
 % OWNER: Krish
@@ -905,6 +991,8 @@ RoBERTa training: Windows 11, Python 3.11, PyTorch 2.14.1 (CUDA 12.6),
 Transformers 5.23.0, scikit-learn 1.9.1, NumPy 2.4.6, NVIDIA RTX 4070 Laptop GPU
 (8\,GB). Service verification: macOS arm64, Python 3.12, PyTorch 2.15.0 (CPU),
 Transformers 5.24.1, FastAPI 0.165.0.
-\todo{Anushka / Ishaan: add your environments if they differ.}
+Data audit and classical baselines: Windows 11, Python 3.14.10, scikit-learn 1.9.1,
+pandas 3.1.1, NumPy 2.5.5, laptop CPU only (no GPU).
+\todo{Ishaan: add your environment if it differs.}
 
 \end{document}

@@ -635,3 +635,26 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: none assigned, except my report sections (4.3, 6.2) and report integration.
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Record RoBERTa speaker-disjoint 10-fold results".
+
+### 2026-12-01 — Anushka — Report sections filled
+- Status: Done (pending review).
+- Completed: filled all of my `\todo{}` items in `report/final_report.tex`:
+  - Related Work: four follow-up papers.
+  - Section 3: one training example per label, and missing-metadata rates.
+  - Section 4.2: a note that the C=3 vs C=10 grid choice was a near-tie.
+  - Section 5.1: a new paragraph, "Why the models rank this way".
+  - Section 6.1: a table of the per-class gain from the credit counts.
+  - Appendix B: my environment.
+- Files changed: `report/final_report.tex` (my sections only), `report/references.bib`
+  (4 entries added), this file.
+- Tests and results: not compiled locally (no LaTeX installed); needs an Overleaf compile check.
+- Remaining:
+  - Replace the 4 new BibTeX entries with the official ACL Anthology versions.
+  - Reconcile the credit-count diagnostic (0.380 vs 0.382).
+- Requests:
+  - **@Krish:** if the team edits in Overleaf, please pull these sections in from `main`.
+    Also, the course asks for the proposal's LaTeX format (`acmart`, `sigconf`), but the
+    report uses `article`.
+  - **@Ishaan:** which `C` and `class_weight` did your metadata + credit run select?
+    The remaining Appendix B todo is now yours.
+- Commit (hash/link): see `git log` for "Fill Anushka's report sections".
