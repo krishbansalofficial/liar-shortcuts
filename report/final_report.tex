@@ -66,8 +66,8 @@ Masking named entities lowers RoBERTa's test macro-F1 from 0.279 to 0.239 and
 changes 23\% of its predictions. Holding speakers out in 10-fold cross-validation
 costs the metadata-only model 0.029 macro-F1 and TF-IDF 0.011.
 RoBERTa, retrained on the same folds, loses only 0.004.
-We release code, model bundles and a small inference service, and we stress that
-the models reproduce historical PolitiFact ratings; they do not verify claims.
+Code, model bundles and a small inference service accompany the study, and we stress
+that the models reproduce historical PolitiFact ratings; they do not verify claims.
 \end{abstract}
 
 % =====================================================================
@@ -875,8 +875,8 @@ to the text.
 \paragraph{Repository and workflow.} The code is a single Python package with one
 owner per module: data loading and split audit, classical baselines, transformer
 training and inference, serving adapter, probes, evaluation, robustness and the API.
-The test suite (74 tests at the time of writing) runs on CPU without downloading
-weights, using tiny locally built models.
+The test suite (97 tests at the time of writing) runs on CPU without downloading
+weights, using tiny locally built models or a mock predictor.
 
 \paragraph{Model bundles.} Each RoBERTa checkpoint is shipped as a bundle
 (Section~\ref{sec:methods}) that records the commit it was trained from. The three
@@ -898,7 +898,37 @@ mounted at run time. Continuous integration runs linting and the full test suite
 builds the image and smoke-tests the container. The real seed-42 model was served in
 the container and returned valid predictions in about 4 seconds from start-up.
 
-\todo{Omarfahdi: add the v1.0.0 tag/commit once released, and optionally a small figure of the request flow (client -> FastAPI -> serving adapter -> bundle).}
+Figure~\ref{fig:request-flow} shows how a request moves through the service. The API
+depends only on the serving adapter's interface, so the tests swap in a mock predictor
+and never load weights.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=stealth, font=\small,
+    box/.style={draw, rounded corners=2pt, align=center, text width=2.75cm,
+                minimum height=1.25cm, inner sep=3pt}]
+  \node[box] (client) at (0,0)    {Client\\ \footnotesize\texttt{\{"statement": ...\}}};
+  \node[box] (api)    at (3.85,0) {FastAPI\\ \footnotesize\texttt{/predict}: validate\\ statement only};
+  \node[box] (adapt)  at (7.7,0)  {Serving adapter\\ \footnotesize\texttt{load\_predictor}};
+  \node[box] (bundle) at (11.55,0){Model bundle\\ \footnotesize RoBERTa, mounted\\ read-only};
+  \draw[->, thick] ([yshift=3pt]client.east) -- ([yshift=3pt]api.west);
+  \draw[->, thick] ([yshift=3pt]api.east)    -- ([yshift=3pt]adapt.west);
+  \draw[->, thick] (adapt.east) -- (bundle.west);
+  \draw[->, thick, dashed] ([yshift=-3pt]adapt.west) -- ([yshift=-3pt]api.east);
+  \draw[->, thick, dashed] ([yshift=-3pt]api.west)   -- ([yshift=-3pt]client.east);
+  \node[font=\footnotesize, align=center, below=2pt] at (1.925,-0.65)
+       {label, 6 probabilities,\\ model version, disclaimer};
+  \node[font=\footnotesize, align=center, below=2pt] at (5.775,-0.65)
+       {422 invalid input\\ 503 no model loaded};
+\end{tikzpicture}
+\caption{Request flow of the inference service. Solid arrows: request; dashed arrows:
+response. The model bundle is mounted into the Docker container at run time and is
+never part of the image.}
+\label{fig:request-flow}
+\end{figure}
+
+\paragraph{Release.} The submitted version is tagged \texttt{v1.0.0} in the project
+repository \todo{Omarfahdi: add the tagged commit hash after tagging}.
 
 % =====================================================================
 \section{Deviations from the Proposal}\label{sec:deviations}
@@ -943,8 +973,9 @@ bag-of-words model over it, and leaking speaker history adds 13 macro-F1 points.
 Text-only RoBERTa does better than both, but it is also measurably sensitive to a
 single name: replacing ``Obama'' changes more than a quarter of its predictions and
 systematically raises their predicted truthfulness. Yet RoBERTa is not a pure
-keyword model: it ignores party-name swaps and is stable under a meaning-preserving
-edit, where TF-IDF is not. Our evidence therefore supports a mixed answer: the
+keyword model: its party-swap flip rate (5\%) is no higher than under a
+meaning-preserving control edit, whereas TF-IDF changes 14--44\% of its predictions
+under every edit we tried. Our evidence therefore supports a mixed answer: the
 transformer uses the language more than the keyword baseline, but it has also
 absorbed entity associations that a fact-checker would not use. Masking every named
 entity confirms this at scale: RoBERTa loses 0.040 macro-F1, mostly on the
@@ -987,7 +1018,8 @@ classification. Text-only RoBERTa reaches 0.279 test macro-F1, ahead of TF-IDF
 (0.251) and a metadata-only model (0.248), while a leaking credit-history feature
 inflates the metadata score to 0.380. Lexical probes show that both text models shift
 toward ``truer'' when a single politician's name is changed, while RoBERTa, unlike
-TF-IDF, is stable under party swaps and a control edit.
+TF-IDF, barely reacts to party swaps (5\% of predictions change, the same as under a
+control edit).
 Masking all named entities lowers RoBERTa to 0.239, with the losses concentrated in
 the classes most tied to particular names, and the metadata model is the one that
 suffers most when speakers are held out.
@@ -1011,8 +1043,8 @@ split and claim-evidence datasets in which truth can be judged from content.
 \end{itemize}
 
 \section*{Code and Data Availability}
-Code, configurations and documentation: the project repository
-\todo{add URL or ``available on request''}. Data: \liar{} v1.0 from the author
+Code, configurations and documentation: the project repository, available from the
+authors on request. Data: \liar{} v1.0 from the author
 release \citep{wang2017liar}. Model bundles: release files of the repository, with
 SHA-256 checksums.
 

@@ -1,4 +1,4 @@
-.PHONY: install install-cpu lint test api api-mock docker-build docker-run docker-run-mock
+.PHONY: install install-cpu install-analysis lint test api api-mock docker-build docker-run docker-run-mock
 
 IMAGE ?= liar-shortcut-audit:latest
 BUNDLE ?= $(CURDIR)/artifacts/roberta_s42
@@ -9,6 +9,10 @@ install:
 install-cpu:
 	python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2"
 	python -m pip install -e ".[dev]"
+# Extras for evaluation plots and entity masking, plus the pinned spaCy model.
+install-analysis:
+	python -m pip install -e ".[dev,analysis]"
+	python -m spacy download en_core_web_sm-3.8.0 --direct
 lint:
 	ruff check src tests
 test:

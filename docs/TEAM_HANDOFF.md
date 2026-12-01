@@ -669,3 +669,22 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: report integration once everyone has edited (final compile and page check in Overleaf).
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Finish report sections 4.3 and 6.2".
+
+### 2026-12-01 — Omarfahdi — Report sections and analysis dependencies
+- Status: In review. My report sections are done except the tag hash, which is filled after tagging.
+- **Report split (Krish, 2026-12-01): OK** with my sections (Abstract, 1, 7, 8, 9, 10, 11, Contributions, Availability).
+- Completed:
+  - **Number check** of all my sections against `training.md`, `data_baselines.md`, `lexical_probes.md` and `results.md`: every number matches (0.279 +/- 0.011, 0.251, 0.248, 0.380, probe flip rates 26-29% / 35-44%, masking 0.279 -> 0.239 and 23.4% flips, speaker-disjoint drops 0.029 / 0.011 / 0.004, pants-fire and barely-true largest masking drops).
+  - **Fixes:** test count 74 -> 97 (§7). Discussion and Conclusion no longer call the percent edit a control for TF-IDF; `lexical_probes.md` caveat 2 says it is a true control only for RoBERTa. They now say TF-IDF changes 14-44% of predictions under every edit. Abstract: "We release code..." -> "Code ... accompany the study" (the repo is private).
+  - **§7:** added Figure "request flow" (TikZ, no new packages) and a Release paragraph. Code and Data Availability: "available from the authors on request".
+  - **@Ishaan's request:** `pyproject.toml` now has an `analysis` extra (`matplotlib>=3.8`, `spacy>=3.8,<3.9`). `make install-analysis` installs it plus `en_core_web_sm` 3.8.0 (`spacy download en_core_web_sm-3.8.0 --direct`). Verified: spaCy 3.8.18, model 3.8.0, tags PERSON/GPE/NORP. Tests and CI do not need it.
+- **Compile check:** `report/` compiles with `latexmk -pdf` in a TeX Live container (exit 0, no undefined references or citations). Notes for **@Krish** (integration), not changed by me:
+  - **Length:** 19 pages; the main text ends on about page 17, over the 10-12 page limit. Anushka's point about `acmart` `sigconf` (two columns) would shrink this a lot, so the two decisions go together.
+  - Overfull lines (text running into the margin) at about lines 268-278, 362-377, 577-589, 668-674, 708-717 and 839-850 of `final_report.tex`. None are in my sections.
+  - Font warning: `T1/lmr/bx/sc` (bold small caps for `\liar{}` in headings) falls back to another shape. Cosmetic.
+- Files changed: `report/final_report.tex` (my sections only), `pyproject.toml`, `Makefile`, this file.
+- Commands run: `HF_HUB_OFFLINE=1 pytest -q` (97 passed); `ruff check src tests`; `make install-analysis`; `latexmk -pdf final_report.tex` (texlive container).
+- Experiment results: not run.
+- Remaining: v1.0.0 tag and the commit hash in §7, once every row is Done and the report is final.
+- Blockers/dependencies: the other rows reaching Done; the report format/length decision (Krish).
+- Commit (hash/link): see `git log` for "Finish Omarfahdi's report sections".
