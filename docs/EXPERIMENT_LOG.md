@@ -87,3 +87,14 @@ Template:
 - Found while checking: re-running Anushka's TF-IDF grid search in this environment (Python 3.11, numpy 2.4.6) selects C=10 instead of C=3. Validation macro-F1 is 0.2669 vs 0.2655, a near-tie that flips across environments; C=10 gives test macro-F1 0.242. Her recorded results stand. The probes use her recorded choice.
 - An earlier probe run had an unnatural "Barack Bush" edit. The pattern was fixed and the run repeated. Only the corrected run is reported.
 - Artifacts (not committed): `artifacts/roberta_s{42,43,44}/`, `artifacts/predictions/`, `artifacts/probes/test/`, the `*_train.log` files.
+
+
+## 2026-12-01 — Ishaan — Evaluation and robustness
+- Git commit: ed40167 plus uncommitted changes to `robustness.py` and its tests (committed with this entry).
+- Data: LIAR v1.0, file SHA-256 hashes verified. Predictions regenerated from the committed baseline code (seed 42) and Krish's three bundles.
+- Environment: Linux CPU, Python 3.13, scikit-learn 1.9.1, torch 2.15.0, transformers 5.24.1, spaCy 3.8.18 with en_core_web_sm 3.8.0.
+- Official test macro-F1: RoBERTa 0.279 +/- 0.011 (seeds 42, 43, 44), TF-IDF LogReg 0.251, metadata 0.248, LinearSVC 0.219, majority 0.057, metadata + credit (leakage diagnostic) 0.382.
+- Entity masking, test, 1,005 of 1,283 changed: RoBERTa 0.279 -> 0.239 (3 seeds), flip rate 0.234; TF-IDF 0.251 -> 0.235, flip rate 0.258.
+- 10-fold pooled macro-F1, split seed 42, random vs speaker-disjoint: TF-IDF 0.247 vs 0.236; metadata 0.253 vs 0.224; majority 0.057 vs 0.057. RoBERTa not run.
+- Artifacts (not committed): `artifacts/evaluation/`, `artifacts/robustness/`.
+- Caveats: no significance tests; no random-masking control; masking audit done by an AI assistant, pending human review. An earlier single-fold speaker run was discarded because one speaker dominated its test fold.

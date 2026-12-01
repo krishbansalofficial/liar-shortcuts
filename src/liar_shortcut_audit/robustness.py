@@ -11,7 +11,7 @@ Speaker-disjoint stress test for the classical models, with a pooled random-spli
     python -m liar_shortcut_audit.robustness speaker --data-dir data/raw \
         --out-dir artifacts/robustness/speaker_disjoint
 
-RoBERTa on one speaker-disjoint split (needs a GPU and the roberta-base weights):
+RoBERTa on the same folds (needs a GPU and the roberta-base weights):
     python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw \
         --split-seed 42 --out-dir artifacts/robustness/speaker_disjoint
 
@@ -51,7 +51,6 @@ MASKED_TYPES: tuple[str, ...] = (
 SPACY_MODEL = "en_core_web_sm"
 SCHEMES: tuple[str, ...] = ("speaker-disjoint", "pooled-random")
 STRESS_MODELS: tuple[str, ...] = ("majority", "tfidf_logreg", "metadata_logreg")
-DEFAULT_SPLIT_SEEDS: tuple[int, ...] = (42, 43, 44, 45, 46)
 N_FOLDS = 10
 
 PredictFn = Callable[[list[str]], np.ndarray]
@@ -193,26 +192,34 @@ def speaker_groups(df: pd.DataFrame) -> pd.Series:
     return speaker.where(speaker != "", "<missing>::" + df["example_id"].astype(str))
 
 
-def make_split(pool: pd.DataFrame, scheme: str, seed: int) -> dict[str, pd.DataFrame]:
-    """Split the pooled data about 80/10/10, stratified by label.
+def make_folds(pool: pd.DataFrame, scheme: str, seed: int) -> list[np.ndarray]:
+    """Row positions of ``N_FOLDS`` label-stratified folds.
 
-    ``speaker-disjoint`` keeps every speaker inside one partition. ``pooled-random`` ignores
-    speakers and is the control: it shares the pooling and sizes, so the gap between the two
-    reflects holding speakers out.
+    ``speaker-disjoint`` keeps every speaker inside one fold. ``pooled-random`` ignores
+    speakers and is the control: it shares the pooling and fold count, so the gap between
+    the two reflects holding speakers out.
     """
     if scheme not in SCHEMES:
         raise ValueError(f"Unknown scheme {scheme!r}; expected one of {SCHEMES}.")
-    pool = pool.reset_index(drop=True)
     if scheme == "speaker-disjoint":
         splitter = StratifiedGroupKFold(N_FOLDS, shuffle=True, random_state=seed)
         folds = splitter.split(pool, pool["label_id"], speaker_groups(pool))
     else:
         splitter = StratifiedKFold(N_FOLDS, shuffle=True, random_state=seed)
         folds = splitter.split(pool, pool["label_id"])
-    held_out = [index for _, index in folds]
+    return [index for _, index in folds]
+
+
+def make_split(pool: pd.DataFrame, scheme: str, seed: int, fold: int
+               ) -> dict[str, pd.DataFrame]:
+    """Test is ``fold``, validation the next fold, train the other eight."""
+    if not 0 <= fold < N_FOLDS:
+        raise ValueError(f"fold must be in 0..{N_FOLDS - 1}.")
+    pool = pool.reset_index(drop=True)
+    folds = make_folds(pool, scheme, seed)
     assignment = np.full(len(pool), "train", dtype=object)
-    assignment[held_out[0]] = "test"
-    assignment[held_out[1]] = "validation"
+    assignment[folds[fold]] = "test"
+    assignment[folds[(fold + 1) % N_FOLDS]] = "validation"
     splits = {
         name: pool[assignment == name].assign(split=name).reset_index(drop=True)
         for name in ("train", "validation", "test")
@@ -248,16 +255,21 @@ def describe_split(splits: dict[str, pd.DataFrame]) -> dict:
     return out
 
 
-def run_speaker_stress(pool: pd.DataFrame, cfg: dict, out_dir: Path,
-                       seeds: Sequence[int] = DEFAULT_SPLIT_SEEDS,
-                       models: Sequence[str] = STRESS_MODELS) -> dict:
-    """Select on each split's validation partition, then predict its test partition once."""
+def run_speaker_stress(pool: pd.DataFrame, cfg: dict, out_dir: Path, seed: int = 42,
+                       models: Sequence[str] = STRESS_MODELS,
+                       folds: Sequence[int] = tuple(range(N_FOLDS))) -> dict:
+    """For each fold, select on its validation fold and predict its test fold once.
+
+    Over all folds every statement is tested exactly once per scheme. ``pooled`` metrics score
+    those predictions together; ``fold_mean`` and ``fold_std`` describe the spread over folds.
+    """
     runs = []
     descriptions = {}
-    for seed in seeds:
-        for scheme in SCHEMES:
-            splits = make_split(pool, scheme, seed)
-            descriptions[f"{scheme}/seed{seed}"] = describe_split(splits)
+    pooled: dict[tuple[str, str], list[tuple[np.ndarray, np.ndarray]]] = {}
+    for scheme in SCHEMES:
+        for fold in folds:
+            splits = make_split(pool, scheme, seed, fold)
+            descriptions[f"{scheme}/fold{fold}"] = describe_split(splits)
             for name in models:
                 model, params, _ = select_and_fit(
                     name, splits["train"], splits["validation"], {**cfg, "seed": seed}
@@ -266,38 +278,43 @@ def run_speaker_stress(pool: pd.DataFrame, cfg: dict, out_dir: Path,
                 records = prediction_records(
                     splits["test"].assign(split=f"{scheme}-test"), proba, name, seed
                 )
-                write_jsonl(records, out_dir / scheme / name / f"seed{seed}.jsonl")
-                metrics = compute_metrics(splits["test"]["label_id"], proba.argmax(1))
-                runs.append({"scheme": scheme, "model_name": name, "seed": seed,
+                write_jsonl(records, out_dir / scheme / name / f"fold{fold}.jsonl")
+                gold, pred = splits["test"]["label_id"].to_numpy(), proba.argmax(1)
+                pooled.setdefault((scheme, name), []).append((gold, pred))
+                metrics = compute_metrics(gold, pred)
+                runs.append({"scheme": scheme, "model_name": name, "fold": fold,
                              "selected": params, **metrics})
-                print(f"{scheme:17s} seed={seed} {name:16s} "
+                print(f"{scheme:17s} fold={fold} {name:16s} "
                       f"test_macroF1={metrics['macro_f1']:.4f}", flush=True)
 
     aggregated = []
     for scheme in SCHEMES:
         for name in models:
-            items = [r for r in runs if r["scheme"] == scheme and r["model_name"] == name]
-            row = {"scheme": scheme, "model_name": name, "seeds": list(seeds)}
-            for metric in ("accuracy", "macro_precision", "macro_recall", "macro_f1"):
-                values = np.array([r[metric] for r in items])
-                row[metric] = float(values.mean())
-                row[f"{metric}_std"] = float(values.std(ddof=1)) if len(values) > 1 else None
-            aggregated.append(row)
-    summary = {"n_pool": len(pool), "splits": descriptions, "aggregated": aggregated,
-               "runs": runs}
+            parts = pooled[(scheme, name)]
+            overall = compute_metrics(np.concatenate([g for g, _ in parts]),
+                                      np.concatenate([p for _, p in parts]))
+            values = np.array([r["macro_f1"] for r in runs
+                               if r["scheme"] == scheme and r["model_name"] == name])
+            aggregated.append({
+                "scheme": scheme, "model_name": name, "pooled": overall,
+                "fold_mean_macro_f1": float(values.mean()),
+                "fold_std_macro_f1": float(values.std(ddof=1)) if len(values) > 1 else None,
+            })
+    summary = {"n_pool": len(pool), "seed": seed, "folds": list(folds),
+               "splits": descriptions, "aggregated": aggregated, "runs": runs}
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 
 
-def train_roberta_on_split(pool: pd.DataFrame, scheme: str, split_seed: int, config: dict,
-                           data_dir: Path, out_dir: Path) -> dict:
+def train_roberta_on_split(pool: pd.DataFrame, scheme: str, split_seed: int, fold: int,
+                           config: dict, data_dir: Path, out_dir: Path) -> dict:
     """Run Krish's training loop unchanged, feeding it a custom split instead of the official one."""
     from . import train_transformer
     from .inference import ModelBundle, export_predictions
 
-    splits = make_split(pool, scheme, split_seed)
-    run_dir = out_dir / scheme / "roberta" / f"split{split_seed}_seed{config['seed']}"
+    splits = make_split(pool, scheme, split_seed, fold)
+    run_dir = out_dir / scheme / "roberta" / f"split{split_seed}_fold{fold}_seed{config['seed']}"
     original = train_transformer.load_liar_split
     train_transformer.load_liar_split = lambda name, _data_dir: splits[name]
     try:
@@ -313,7 +330,7 @@ def train_roberta_on_split(pool: pd.DataFrame, scheme: str, split_seed: int, con
         [label_to_id(r["gold_label"]) for r in records],
         [label_to_id(r["predicted_label"]) for r in records],
     )
-    result = {"scheme": scheme, "split_seed": split_seed, "seed": config["seed"],
+    result = {"scheme": scheme, "split_seed": split_seed, "fold": fold, "seed": config["seed"],
               "split": describe_split(splits), **metrics}
     (run_dir / "metrics.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
@@ -403,10 +420,12 @@ def main(argv: list[str] | None = None) -> None:
     mask.add_argument("--allow-test", action="store_true",
                       help="required for the test split; only after models are frozen")
     speaker = sub.add_parser("speaker", parents=[common])
-    speaker.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SPLIT_SEEDS))
+    speaker.add_argument("--split-seed", type=int, default=42)
+    speaker.add_argument("--folds", type=int, nargs="+", default=list(range(N_FOLDS)))
     roberta = sub.add_parser("speaker-roberta", parents=[common])
     roberta.add_argument("--scheme", choices=SCHEMES, default="speaker-disjoint")
     roberta.add_argument("--split-seed", type=int, default=42)
+    roberta.add_argument("--folds", type=int, nargs="+", default=list(range(N_FOLDS)))
     roberta.add_argument("--seed", type=int, help="override the training seed")
     subset = sub.add_parser("seen-unseen", parents=[common])
     subset.add_argument("--predictions", type=Path, nargs="+", required=True)
@@ -447,17 +466,19 @@ def main(argv: list[str] | None = None) -> None:
     pool = pd.concat([splits[s] for s in SPLITS], ignore_index=True)
     if args.command == "speaker":
         cfg = load_config(args.config or Path("configs/baseline_default.yaml"))
-        summary = run_speaker_stress(pool, cfg, args.out_dir, args.seeds)
-        print(json.dumps(summary["aggregated"], indent=2))
+        summary = run_speaker_stress(pool, cfg, args.out_dir, args.split_seed, folds=args.folds)
+        for row in summary["aggregated"]:
+            print(row["scheme"], row["model_name"], round(row["pooled"]["macro_f1"], 4))
     elif args.command == "speaker-roberta":
         from .train_transformer import load_config as load_roberta_config
 
         config = load_roberta_config(args.config or Path("configs/roberta_base.yaml"))
         if args.seed is not None:
             config["seed"] = args.seed
-        result = train_roberta_on_split(pool, args.scheme, args.split_seed, config,
-                                        args.data_dir, args.out_dir)
-        print(json.dumps({k: result[k] for k in ("scheme", "accuracy", "macro_f1")}))
+        for fold in args.folds:
+            result = train_roberta_on_split(pool, args.scheme, args.split_seed, fold, config,
+                                            args.data_dir, args.out_dir)
+            print(json.dumps({k: result[k] for k in ("scheme", "fold", "accuracy", "macro_f1")}))
     else:
         files = find_prediction_files(args.predictions)
         summary = seen_unseen(splits["test"], splits["train"], files, args.out_dir)

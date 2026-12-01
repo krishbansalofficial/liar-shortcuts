@@ -22,7 +22,8 @@ A drop after entity masking is consistent with entity sensitivity, not proof of 
 ## Speaker-disjoint stress test (item 4)
 - Pool the three official splits (12,836 rows).
 - Normalize speakers by lowercasing and collapsing whitespace. A row with no speaker forms its own group.
-- `StratifiedGroupKFold` with 10 folds, shuffled: fold 0 is test, fold 1 validation, the rest train. No speaker crosses partitions.
+- `StratifiedGroupKFold` with 10 folds, shuffled, split seed 42. No speaker crosses folds.
+- 10-fold cross-validation: for fold k, test is fold k, validation is fold (k+1) mod 10 and train is the other eight. Select hyperparameters on validation and predict test once.
+- Report macro-F1 over all pooled test predictions, plus the mean and standard deviation over folds. A single fold is not representative, because one speaker holds close to half of one fold.
 - Control: the same procedure without grouping (`StratifiedKFold`).
-- Split seeds 42 to 46. Select hyperparameters on each split's validation fold and predict its test fold once.
 - The stress test reuses official test rows for training, so never compare it as a benchmark score.

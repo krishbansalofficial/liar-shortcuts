@@ -64,7 +64,7 @@ policy and per-field statistics, see `docs/DATA_DICTIONARY.md`.
 ## Prediction artifact
 **Status: frozen (Ishaan, 2026-11-30). Same fields as the earlier draft, so existing files need no conversion.** Anushka and Krish: please confirm in the handoff.
 
-One UTF-8 JSON object per line, one file per model, split and seed. Files stay outside Git.
+One UTF-8 JSON object per line, one file per model, split and seed (and per fold in the stress test). Files stay outside Git.
 
 | Key | Type | Rule |
 |---|---|---|

@@ -83,26 +83,34 @@ def test_run_masking_reports_deltas_and_artifacts(tmp_path):
         assert len(list(csv.DictReader(fh))) == len(df)
 
 
-@pytest.mark.parametrize("seed", [1, 42])
-def test_speaker_disjoint_split_has_no_shared_speaker(seed):
+@pytest.mark.parametrize("fold", [0, 9])
+def test_speaker_disjoint_split_has_no_shared_speaker(fold):
     pool = make_pool()
-    splits = robustness.make_split(pool, "speaker-disjoint", seed)
+    splits = robustness.make_split(pool, "speaker-disjoint", 42, fold)
     robustness.check_disjoint(splits)
-    assert sum(len(d) for d in splits.values()) == len(pool)
     ids = [i for d in splits.values() for i in d["example_id"]]
-    assert len(set(ids)) == len(pool)
+    assert sorted(ids) == sorted(pool["example_id"])
     assert robustness.describe_split(splits)["test"]["rows_with_speaker_in_train"] == 0
+
+
+@pytest.mark.parametrize("scheme", robustness.SCHEMES)
+def test_folds_test_every_row_once(scheme):
+    pool = make_pool()
+    rows = np.concatenate(robustness.make_folds(pool, scheme, 3))
+    assert sorted(rows.tolist()) == list(range(len(pool)))
 
 
 def test_splits_are_deterministic_and_control_shares_speakers():
     pool = make_pool()
-    a = robustness.make_split(pool, "pooled-random", 3)
-    b = robustness.make_split(pool, "pooled-random", 3)
+    a = robustness.make_split(pool, "pooled-random", 3, 2)
+    b = robustness.make_split(pool, "pooled-random", 3, 2)
     assert a["test"]["example_id"].tolist() == b["test"]["example_id"].tolist()
     with pytest.raises(ValueError, match="Speakers in both"):
         robustness.check_disjoint(a)
     with pytest.raises(ValueError):
-        robustness.make_split(pool, "other", 3)
+        robustness.make_split(pool, "other", 3, 0)
+    with pytest.raises(ValueError):
+        robustness.make_split(pool, "pooled-random", 3, 10)
 
 
 def test_missing_speakers_get_their_own_groups():
@@ -113,15 +121,17 @@ def test_missing_speakers_get_their_own_groups():
     assert groups[2] == groups[3] == "jane doe"
 
 
-def test_speaker_stress_writes_summary(tmp_path):
+def test_speaker_stress_pools_folds(tmp_path):
     cfg = baselines.load_config(None)
     cfg["grid"] = {"C": [1.0], "class_weight": [None]}
     cfg["tfidf"]["min_df"] = 1
-    summary = robustness.run_speaker_stress(make_pool(), cfg, tmp_path, seeds=[1, 2])
-    assert len(summary["runs"]) == 2 * 2 * 3
+    pool = make_pool()
+    summary = robustness.run_speaker_stress(pool, cfg, tmp_path, seed=1)
+    assert len(summary["runs"]) == 2 * 10 * 3
     assert len(summary["aggregated"]) == 2 * 3
+    assert all(row["pooled"]["n"] == len(pool) for row in summary["aggregated"])
     records = load_predictions(
-        tmp_path / "speaker-disjoint" / "tfidf_logreg" / "seed1.jsonl"
+        tmp_path / "speaker-disjoint" / "tfidf_logreg" / "fold0.jsonl"
     )
     assert records[0]["split"] == "speaker-disjoint-test"
 
@@ -151,7 +161,7 @@ def test_roberta_on_custom_split_restores_loader(tmp_path):
               "label_column": "label", "run_name": "tiny"}
     loader = train_transformer.load_liar_split
     result = robustness.train_roberta_on_split(
-        make_pool(), "speaker-disjoint", 1, config, tmp_path, tmp_path / "out"
+        make_pool(), "speaker-disjoint", 1, 0, config, tmp_path, tmp_path / "out"
     )
     assert train_transformer.load_liar_split is loader
     assert result["n"] == result["split"]["test"]["rows"]

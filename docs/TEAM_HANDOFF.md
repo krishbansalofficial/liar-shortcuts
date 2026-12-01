@@ -167,7 +167,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
-| Ishaan | Metrics and robustness suite | In progress | `evaluation.py`, `robustness.py` and their tests written; 95 tests pass, ruff clean; prediction schema frozen in `docs/INTERFACES.md`. No LIAR results yet | Run evaluation, entity masking, speaker-disjoint and seen/unseen tests; manual masking audit; plots; `results.md`; final report | LIAR v1.0 files needed in the working environment |
+| Ishaan | Metrics and robustness suite | In review | Metrics, entity masking, speaker-disjoint 10-fold and seen/unseen runs complete; plots, `docs/report/results.md` and `docs/report/final_report.md` drafted; 97 tests pass, ruff clean | Human check of the masking audit; owners review their report sections | RoBERTa speaker-disjoint retraining needs a GPU (not run) |
 | Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); real `roberta_s42` served in Docker (2026-11-30); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Run release checklist and tag v1.0.0 on Dec 1, once every row is Done | Other workstreams finishing (release tag only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
@@ -527,3 +527,17 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   - **@Krish:** RoBERTa speaker-disjoint retraining needs your GPU: `python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw --split-seed 42 --out-dir artifacts/robustness/speaker_disjoint` (add `--scheme pooled-random` for the control).
   - **@Anushka, @Krish:** please confirm the frozen prediction schema.
 - Commit (hash/link): see `git log` for "Add evaluation and robustness modules".
+
+### 2026-12-01 — Ishaan — Results and final report
+- Status: In review.
+- Completed: regenerated all baseline and RoBERTa predictions; ran evaluation, entity masking, speaker-disjoint 10-fold cross-validation with a random-fold control, seen/unseen comparison and the lexical probes; drafted `results.md` and `final_report.md` with plots.
+- Change from the 2026-11-30 entry: the speaker-disjoint test now cross-validates over all 10 folds. A single fold was not representative (one speaker was 48% of fold 0). `speaker-roberta` now takes `--folds` (default all 10).
+- Files changed: `robustness.py`, `tests/test_robustness.py`, `docs/ROBUSTNESS_PROTOCOL.md`, `docs/INTERFACES.md` (Prediction artifact only), `docs/report/{results,final_report}.md`, `docs/report/figures/`, `docs/EXPERIMENT_LOG.md` (appended), this file.
+- Commands run: see "Reproduce" in `docs/report/results.md`; `HF_HUB_OFFLINE=1 pytest -q`; `ruff check src tests`.
+- Tests and results: 97 passed, ruff clean.
+- Experiment results: see `docs/EXPERIMENT_LOG.md` (2026-12-01) and `docs/report/results.md`.
+- Assumptions and limitations: the 50-statement masking audit was done by Claude (AI) and needs human confirmation. No random-masking control, significance tests or RoBERTa speaker-disjoint retraining. Proposal items not done are listed in `final_report.md` section 8.
+- Remaining: audit confirmation; owner review of `final_report.md`; release tag (Omarfahdi).
+- Blockers/dependencies:
+  - **@Krish:** `training.md` says most errors land on neighboring labels. For seed 42 test it is 429 of 905 (47%). Please reword. The final report uses the counts.
+- Commit (hash/link): see `git log` for "Add robustness results and final report".
