@@ -658,3 +658,14 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   - **@Ishaan:** which `C` and `class_weight` did your metadata + credit run select?
     The remaining Appendix B todo is now yours.
 - Commit (hash/link): see `git log` for "Fill Anushka's report sections".
+
+### 2026-12-01 — Krish — Report sections 4.3 (RoBERTa) and 6.2 (lexical probes) finished
+- Status: Done. My report sections are complete and have no `\todo{}` left.
+- 4.3 RoBERTa: added input statistics (train statements are 24.0 tokens on average, max 93, so the 128-token limit never truncates), the training schedule (642 steps per epoch, 1,926 total, 115 warm-up), run time (160–197 s), a per-seed validation-curve table, and how the bundles feed the probes, masking, the service and the speaker-disjoint runs.
+- 6.2 Lexical probes: added a flip direction and size table, and a seed-agreement analysis. RoBERTa's `obama_to_bush` flips are 99% toward "truer" (80 of 81) and 79% one step; for TF-IDF, 88% are truer and only 22% one step. Only 5 of 94 Obama statements flip in all three seeds (56 flip in at least one), so the direction is stable across seeds but the individual flips are not.
+- All new numbers are computed from existing artifacts: `artifacts/roberta_s{42,43,44}/training_summary.json`, the `roberta_s42` tokenizer on the train split, and `artifacts/probes/test/` (`pairs.jsonl` + the probe prediction files). No model was retrained or re-run.
+- Files changed: `report/final_report.tex` (§4.3 and §6.2 only), this file.
+- Commands run: `pytest -q`.
+- Remaining: report integration once everyone has edited (final compile and page check in Overleaf).
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Finish report sections 4.3 and 6.2".

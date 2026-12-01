@@ -277,17 +277,54 @@ Precision & fp16 (CUDA) & Seeds & 42 (primary), 43, 44\\
 \end{tabular}
 \end{table}
 
-After each epoch we score validation macro-F1 and keep the best epoch (ties keep the
-earlier one). Test labels are never loaded during training. One run takes about
-3.3 minutes on an NVIDIA RTX 4070 Laptop GPU. Seed 42 was fixed as the primary model
-before any test evaluation. The selected checkpoint is saved as a versioned
+\paragraph{Input.} Each statement is tokenised with RoBERTa's byte-level BPE
+tokenizer and classified from the representation of the start token through the
+standard sequence-classification head. Training statements are 24.0 tokens long on
+average (median 22, 95th percentile 41, maximum 93), so the 128-token limit never
+truncates a statement. Batches are padded to their longest statement.
+
+\paragraph{Training and selection.} One epoch is 642 optimiser steps, so a run is
+1,926 steps, of which the first 115 are linear warm-up. After each epoch we score
+validation macro-F1 and keep the best epoch (ties keep the earlier one). Test labels
+are never loaded during training. A run takes 160--197 seconds on an NVIDIA RTX 4070
+Laptop GPU (8\,GB). Seed 42 was fixed as the primary model before any test
+evaluation. Table~\ref{tab:curves} shows the validation curves: training loss falls
+steadily, validation macro-F1 is still rising at epoch 3 for seeds 42 and 44, and
+seed 43 peaks at epoch 2. Epoch 1 differs widely across seeds (0.121--0.196),
+which is typical of fine-tuning on about 10K examples and is why we report three
+seeds.
+
+\begin{table}[H]
+\centering
+\caption{RoBERTa validation macro-F1 and training loss per epoch. Bold marks the
+epoch selected for each seed.}
+\label{tab:curves}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{Epoch 1} & \multicolumn{2}{c}{Epoch 2} & \multicolumn{2}{c}{Epoch 3}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Seed & Val F1 & Loss & Val F1 & Loss & Val F1 & Loss\\
+\midrule
+42 & 0.196 & 1.741 & 0.243 & 1.662 & \textbf{0.281} & 1.546\\
+43 & 0.121 & 1.745 & \textbf{0.264} & 1.654 & 0.257 & 1.538\\
+44 & 0.161 & 1.739 & 0.265 & 1.649 & \textbf{0.271} & 1.535\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Model bundle.} The selected checkpoint is saved as a versioned
 \emph{bundle}: the weights, the tokenizer and a \texttt{bundle.json} recording the
 label order, maximum length, seed, selected epoch, training configuration and the git
 commit it was trained from, together with whether the source tree had uncommitted
 changes. The loader refuses a bundle whose label order, in either
 \texttt{bundle.json} or the model's own classification head, differs from the
 canonical order. All three seeds were trained from a clean commit; re-running them
-produced byte-identical prediction files.
+produced byte-identical prediction files. The same bundles are what the lexical
+probes, the entity-masking experiment and the inference service
+(Section~\ref{sec:system}) load, so every RoBERTa result in this report comes from
+these three frozen checkpoints. The speaker-disjoint stress test
+(Section~\ref{sec:speaker}) retrains the model with the same code and configuration
+on its own folds.
 
 \subsection{Evaluation metrics}
 % OWNER: Ishaan
@@ -604,14 +641,53 @@ under an edit that should not matter. muslim\_to\_christian matches only 5 state
 \label{fig:probes}
 \end{figure}
 
+\paragraph{Direction and size of the flips.} Table~\ref{tab:flipdir} breaks the flips
+down by how far and in which direction the prediction moves.
+
+\begin{table}[H]
+\centering
+\caption{Flips pooled over the three RoBERTa seeds, and for TF-IDF. ``One step'':
+the new label is adjacent to the old one. ``Truer'': the new label is closer to
+\emph{true}.}
+\label{tab:flipdir}
+\begin{tabular}{lrcccrcc}
+\toprule
+ & \multicolumn{3}{c}{RoBERTa (3 seeds pooled)} & & \multicolumn{3}{c}{TF-IDF + LogReg}\\
+\cmidrule(lr){2-4}\cmidrule(lr){6-8}
+Probe & Flips & One step & Truer & & Flips & One step & Truer\\
+\midrule
+obama\_to\_bush & 81 & 79\% & 99\% & & 41 & 22\% & 88\%\\
+obama\_anonymized & 74 & 69\% & 82\% & & 33 & 39\% & 52\%\\
+party\_swap & 9 & 56\% & 33\% & & 21 & 62\% & 57\%\\
+says\_prefix\_removed & 127 & 70\% & 47\% & & 41 & 32\% & 68\%\\
+percent\_symbol (control) & 19 & 68\% & 0\% & & 34 & 29\% & 12\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+When RoBERTa reacts to the name ``Obama'', it reacts in one direction: 80 of its 81
+\texttt{obama\_to\_bush} flips move the prediction toward \emph{true}, and most move by
+a single step. TF-IDF's name flips also lean truer (88\%), but most of them jump two
+or more labels. RoBERTa's control flips are small and never truer, and its
+\texttt{says\_prefix\_removed} flips go both ways, which is what an edit without a
+consistent meaning should produce.
+
+\paragraph{Agreement across seeds.} The direction of the effect is stable across
+seeds, but the individual statements that flip are not. Of the 94
+\texttt{obama\_to\_bush} statements, 56 flip for at least one seed, but only 5 flip for
+all three (\texttt{obama\_anonymized}: 56 and 1; \texttt{says\_prefix\_removed}: 108 and
+4). The name shifts every model's probabilities toward \emph{true}; whether that shift
+crosses a decision boundary for a given statement depends on the seed. This is why we
+report the truth shift, which uses the full probability vector, next to the flip rate.
+
 \paragraph{Findings.}
 \begin{itemize}
   \item \textbf{Both models are sensitive to the name ``Obama''.} Replacing or
         removing it flips 26--29\% of RoBERTa predictions, five times its control
         rate, and 35--44\% of TF-IDF predictions. Both models then rate the statement
-        as truer (positive truth shift). This is consistent with an association
-        between this entity and lower ratings in \liar{}. Table~\ref{tab:probe-ex}
-        shows real examples.
+        as truer (positive truth shift), RoBERTa almost without exception. This is
+        consistent with an association between this entity and lower ratings in
+        \liar{}. Table~\ref{tab:probe-ex} shows real examples.
   \item \textbf{RoBERTa barely reacts to party names.} Its party-swap flip rate
         (0.049) equals its control (0.051). TF-IDF flips 34\% of party-swap edits.
   \item \textbf{TF-IDF is unstable under any edit.} It flips 14--44\% of predictions
