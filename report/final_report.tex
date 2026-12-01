@@ -6,7 +6,11 @@
 % Every number in this file comes from docs/report/*.md, docs/MODEL_CARD.md,
 % docs/DATA_DICTIONARY.md or artifacts/ on main as of 2026-11-30.
 % Red \todo{} boxes mark text that is NOT written yet. Do not submit with any left.
-% Section owners are marked with "% OWNER:" comments.
+% Section owners are marked with "% OWNER:" comments (split proposed in
+% docs/TEAM_HANDOFF.md, 2026-12-01; each owner confirms there). Owners finalise and polish their sections;
+% everyone reads the whole report once before submission.
+% Integration (Krish): maintains this file, merges owners' edits, syncs Overleaf
+% with report/ on main, and runs the GPU jobs.
 % =====================================================================
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -41,8 +45,8 @@
 \maketitle
 
 % ---------------------------------------------------------------------
-% OWNER: Krish (draft) -- every member reviews. Update the last two
-% sentences once Ishaan's speaker-disjoint and masking numbers exist.
+% OWNER: Omarfahdi (draft by Krish). Krish fills the RoBERTa speaker-disjoint
+% numbers marked below.
 \begin{abstract}
 We study whether models that classify political statements by truthfulness learn
 from what a statement says or from shortcuts such as who said it, which entities it
@@ -68,7 +72,7 @@ the models reproduce historical PolitiFact ratings; they do not verify claims.
 
 % =====================================================================
 \section{Introduction}
-% OWNER: Krish
+% OWNER: Omarfahdi (draft by Krish)
 Misinformation spreads faster than human fact-checkers can respond, which makes
 automatic credibility signals attractive. A model that scores well on a benchmark,
 however, may not be doing what its score suggests. Shortcut learning
@@ -106,7 +110,7 @@ protocol. Our contributions are:
 
 % =====================================================================
 \section{Related Work}
-% OWNER: Ishaan (expand to ~0.5 page). Starter text below is accurate; add more.
+% OWNER: Anushka (expand to ~0.5 page). Starter text below is accurate; add more.
 \paragraph{Fake-news and claim classification.} \citet{wang2017liar} introduced
 \liar{} and reported that a text-only CNN \citep{kim2014cnn} reaches about 27\%
 test accuracy on the six-way task, with speaker metadata adding several points.
@@ -123,7 +127,7 @@ as LIME \citep{ribeiro2016lime} and integrated gradients \citep{sundararajan2017
 explain individual predictions; we planned to use them but did not
 (Section~\ref{sec:deviations}).
 
-\todo{Ishaan: add 2--4 papers on LIAR follow-ups or speaker/metadata effects in fact-checking, with full BibTeX entries.}
+\todo{Anushka: add 2--4 papers on LIAR follow-ups or speaker/metadata effects in fact-checking, with full BibTeX entries.}
 
 % =====================================================================
 \section{Data}\label{sec:data}
@@ -267,10 +271,10 @@ mean absolute error or run the paired bootstrap test planned in the proposal
 
 % =====================================================================
 \section{Results on the Official Split}\label{sec:results}
-% OWNER: Ishaan assembles; numbers below are from Anushka's and Krish's reports.
-% When evaluation.py exists, regenerate every number from the prediction files and
-% confirm they match (they should, to 3 decimals).
+% Numbers match evaluation.py output (docs/report/results.md).
 
+\subsection{Model comparison}
+% OWNER: Anushka
 Table~\ref{tab:main} and Figure~\ref{fig:main} compare all models on the official
 test split.
 
@@ -330,6 +334,8 @@ where, predicts the historical rating about as well as a bag of words over what 
 said. RoBERTa improves on both by about 0.03 macro-F1. That gap is roughly three
 seed standard deviations; it is suggestive, but we did not run a significance test.
 
+\subsection{Errors and seed variance}
+% OWNER: Ishaan
 \paragraph{Where the errors are.} Table~\ref{tab:perclass} gives per-class F1 and
 Table~\ref{tab:confusion} the confusion matrix of the primary RoBERTa model.
 \emph{Pants-fire} is RoBERTa's hardest class (seed 42: F1 0.212, recall 0.15): it is
@@ -697,7 +703,7 @@ to the text.
 
 % =====================================================================
 \section{System and Reproducibility}\label{sec:system}
-% OWNER: Omarfahdi (service, Docker, CI); Krish (bundle paragraph)
+% OWNER: Omarfahdi
 \paragraph{Repository and workflow.} The code is a single Python package with one
 owner per module: data loading and split audit, classical baselines, transformer
 training and inference, serving adapter, probes, evaluation, robustness and the API.
@@ -728,7 +734,7 @@ the container and returned valid predictions in about 4 seconds from start-up.
 
 % =====================================================================
 \section{Deviations from the Proposal}\label{sec:deviations}
-% OWNER: Krish (draft) -- every member checks their own row.
+% OWNER: Omarfahdi (draft by Krish). Each member checks their own row.
 We narrowed the proposal to fit a two-week schedule and to keep each comparison
 clean. Table~\ref{tab:deviations} lists every planned item and what happened to it.
 
@@ -761,8 +767,8 @@ Paired bootstrap test & Not done & Seed and fold standard deviations reported in
 
 % =====================================================================
 \section{Discussion}
-% OWNER: Ishaan (lead), all review. Draft below reflects current evidence;
-% revise after the speaker-disjoint and masking results.
+% OWNER: Omarfahdi. Draft reflects current evidence; Ishaan checks the
+% robustness claims against results.md.
 \paragraph{Answer to the research question.} On \liar{}, much of what any model can
 learn is not about the claim. A model that never reads the statement matches a
 bag-of-words model over it, and leaking speaker history adds 13 macro-F1 points.
@@ -785,7 +791,7 @@ English, U.S.\ political statements from 2007--2016 with editorial labels.
 
 % =====================================================================
 \section{Limitations and Ethical Considerations}
-% OWNER: Omarfahdi (ethics/deployment), Ishaan (evaluation limits)
+% OWNER: Omarfahdi
 \begin{itemize}
   \item \textbf{Labels are not truth.} \liar{} labels are historical PolitiFact
         ratings. A model that reproduces them is not a fact-checker; it retrieves no
@@ -805,7 +811,8 @@ English, U.S.\ political statements from 2007--2016 with editorial labels.
 
 % =====================================================================
 \section{Conclusion}
-% OWNER: Krish (draft), revise last
+% OWNER: Omarfahdi (draft by Krish), revise last. Krish fills the RoBERTa
+% speaker-disjoint sentence.
 We built a reproducible benchmark and shortcut audit for six-way \liar{}
 classification. Text-only RoBERTa reaches 0.279 test macro-F1, ahead of TF-IDF
 (0.251) and a metadata-only model (0.248), while a leaking credit-history feature
@@ -821,7 +828,7 @@ split and claim-evidence datasets in which truth can be judged from content.
 
 % =====================================================================
 \section*{Team Contributions}
-% Each member confirms their own row.
+% OWNER: Omarfahdi. Each member confirms their own row.
 \begin{itemize}
   \item \textbf{Anushka Nimbekar:} data acquisition and integrity audit, label
         mapping, credit-count leakage analysis, classical and metadata baselines,
@@ -846,7 +853,7 @@ SHA-256 checksums.
 % =====================================================================
 \appendix
 \section{Reproduction Commands}
-% OWNER: each member checks their own line.
+% OWNER: Anushka (appendices A and B). Each member checks their own lines.
 \small
 \begin{verbatim}
 # Data audit and classical baselines (Anushka)            ~5.5 min CPU

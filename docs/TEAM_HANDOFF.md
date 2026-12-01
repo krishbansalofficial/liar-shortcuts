@@ -583,3 +583,29 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: fill the RoBERTa speaker-disjoint numbers when the GPU runs finish.
 - Blockers/dependencies: the team's choice of Overleaf or VS Code; owners' `\todo{}` items.
 - Commit (hash/link): see `git log` for "Add LaTeX final report draft".
+
+### 2026-12-01 — Krish — Proposed split of the LaTeX final report
+- Status: Proposed. **Each person: please reply in a dated entry with "OK" or the change you want.**
+- Each owner finalises and polishes their sections of `report/final_report.tex` (marked with `% OWNER:`), fills their red `\todo{}` boxes, and checks every number against the source report. Everyone reads the whole report once before submission. Most sections already have a full draft, so this is mainly checking and polishing, not writing from scratch.
+
+  | Owner | Sections | About |
+  |---|---|---|
+  | Anushka | 2 Related Work, 3 Data, 4.2 Classical baselines, 5.1 Model comparison, 6.1 Metadata and credit leakage, Appendices A–B | 4.0 pages |
+  | Ishaan | 4.1 Protocol, 4.4 Metrics, 5.2 Errors and seed variance, 6.3 Speaker-disjoint, 6.4 Entity masking | 3.8 pages |
+  | Omarfahdi | Abstract, 1 Introduction, 7 System, 8 Deviations, 9 Discussion, 10 Limitations and ethics, 11 Conclusion, Contributions and availability | 3.5 pages |
+  | Krish | 4.3 RoBERTa, 6.2 Lexical probes, **plus integration** | 2.8 pages + integration |
+
+- Why Krish's section share is smaller: Krish wrote the full first draft, and keeps the integration work. That means maintaining the file, merging everyone's edits, keeping Overleaf and `report/` on `main` in sync, the final compile and page check, and running the GPU jobs (the RoBERTa speaker-disjoint runs are in progress now). If anyone would rather swap the integration role for more sections, say so here.
+- Changes from my earlier entry: Related Work moves from Ishaan to Anushka. Abstract, Introduction, Deviations and Conclusion move from Krish to Omarfahdi (drafts kept). Discussion moves from Ishaan to Omarfahdi, with Ishaan checking the robustness claims. Results is split into 5.1 (Anushka) and 5.2 (Ishaan).
+- Open `\todo{}` items by owner:
+  - Krish: RoBERTa speaker-disjoint numbers (4 boxes, GPU runs in progress).
+  - Anushka: Related Work papers; optional data and credit-count detail; reconcile the credit diagnostic, 0.380 vs 0.382.
+  - Ishaan: none left in his sections, apart from the masking-audit confirmation (any human may do it).
+  - Omarfahdi: v1.0.0 tag; optional request-flow figure; repository URL in Code and Data Availability.
+  - Everyone: your environment in Appendix B if it differs; confirm your Team Contributions line.
+- Still open from my earlier entry: reply with "Overleaf" (Krish's recommendation) or "VS Code".
+- Files changed: `report/final_report.tex` (`% OWNER:` comments; Results split into 5.1/5.2; one `\todo` owner updated), `report/README.md` (who-writes-what table), this file.
+- Commands run: `pytest -q`.
+- Experiment results: none new.
+- Blockers/dependencies: each owner's OK on the split.
+- Commit (hash/link): see `git log` for "Split the LaTeX report among the four owners".
