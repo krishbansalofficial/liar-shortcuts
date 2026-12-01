@@ -65,7 +65,7 @@ moves RoBERTa no more than a meaning-preserving control edit.
 Masking named entities lowers RoBERTa's test macro-F1 from 0.279 to 0.239 and
 changes 23\% of its predictions. Holding speakers out in 10-fold cross-validation
 costs the metadata-only model 0.029 macro-F1 and TF-IDF 0.011.
-\todo{Krish: RoBERTa speaker-disjoint result (GPU run in progress).}
+RoBERTa, retrained on the same folds, loses only 0.004.
 We release code, model bundles and a small inference service, and we stress that
 the models reproduce historical PolitiFact ratings; they do not verify claims.
 \end{abstract}
@@ -601,7 +601,7 @@ Model & macro-F1 & pooled & per fold & pooled & per fold \\
 \midrule
 TF-IDF + LogReg & 0.251 & 0.247 & 0.247 $\pm$ 0.012 & 0.236 & 0.235 $\pm$ 0.010\\
 Metadata-only & 0.248 & 0.253 & 0.251 $\pm$ 0.016 & 0.224 & 0.221 $\pm$ 0.014\\
-RoBERTa (text) & 0.279 & \multicolumn{4}{c}{\todo{Krish: GPU run in progress}}\\
+RoBERTa (text) & 0.279 & 0.276 & 0.275 $\pm$ 0.015 & 0.273 & 0.271 $\pm$ 0.014\\
 Majority class & 0.057 & 0.057 & 0.057 $\pm$ 0.000 & 0.057 & 0.057 $\pm$ 0.000\\
 \bottomrule
 \end{tabular}
@@ -613,7 +613,7 @@ Model & $\Delta$ (random $-$ disjoint)\\
 \midrule
 TF-IDF + LogReg & 0.011\\
 Metadata-only & 0.029\\
-RoBERTa (text) & \todo{Krish}\\
+RoBERTa (text) & 0.004\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -649,7 +649,13 @@ evidence. On the official split, the leaking credit-count model collapses from 0
 to 0.192 on unseen speakers, which supports our reading that its high score comes
 from speaker-level label totals. RoBERTa's seen/unseen gap is smaller than TF-IDF's,
 but its seeds disagree in size and the unseen group is small.
-\todo{Krish: add RoBERTa cross-validation finding when the GPU run finishes.}
+Retrained on the same folds, RoBERTa loses only 0.004 pooled macro-F1 when speakers
+are held out (0.276 random vs.\ 0.273 disjoint), well inside its fold standard
+deviation of 0.014--0.015 and smaller than the gap for either classical model. The
+text-only transformer therefore shows no measurable dependence on seeing a speaker
+in training, even though it reacts to names written in the statement
+(Sections~\ref{sec:probes} and~\ref{sec:masking}): its entity sensitivity is about
+\emph{who is mentioned}, not \emph{who is speaking}.
 
 \subsection{Named-entity masking}\label{sec:masking}
 % OWNER: Ishaan
@@ -782,7 +788,8 @@ absorbed entity associations that a fact-checker would not use. Masking every na
 entity confirms this at scale: RoBERTa loses 0.040 macro-F1, mostly on the
 \emph{pants-fire} and \emph{barely-true} classes. Speaker identity matters most for
 the metadata model, which loses 0.029 when speakers are held out.
-\todo{Krish: one sentence on RoBERTa speaker-disjoint when the GPU run finishes.}
+RoBERTa, by contrast, loses only 0.004 on speaker-disjoint folds: what it picks up is
+who a statement mentions, not who said it.
 
 \paragraph{What the results do not establish.} Flip rates show sensitivity, not
 reliance; name swaps can change meaning. The gap between RoBERTa and TF-IDF is not
@@ -822,7 +829,7 @@ TF-IDF, is stable under party swaps and a control edit.
 Masking all named entities lowers RoBERTa to 0.239, with the losses concentrated in
 the classes most tied to particular names, and the metadata model is the one that
 suffers most when speakers are held out.
-\todo{Krish: RoBERTa speaker-disjoint sentence.}
+Text-only RoBERTa, in contrast, loses only 0.004 macro-F1 on speaker-disjoint folds.
 Future work should add label-reversing edits, attribution methods, a subject-disjoint
 split and claim-evidence datasets in which truth can be judged from content.
 

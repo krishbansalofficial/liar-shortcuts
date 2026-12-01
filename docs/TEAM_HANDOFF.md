@@ -166,7 +166,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 |---|---|---|---|---|---|
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
-| Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
+| Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; RoBERTa speaker-disjoint 10-fold runs (2026-12-01): 0.273 disjoint vs 0.276 random pooled macro-F1; 97 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
 | Ishaan | Metrics and robustness suite | In review | Metrics, entity masking, speaker-disjoint 10-fold and seen/unseen runs complete; plots, `docs/report/results.md` and `docs/report/final_report.md` drafted; 97 tests pass, ruff clean | Human check of the masking audit; owners review their report sections | RoBERTa speaker-disjoint retraining needs a GPU (not run) |
 | Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); real `roberta_s42` served in Docker (2026-11-30); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Run release checklist and tag v1.0.0 on Dec 1, once every row is Done | Other workstreams finishing (release tag only) |
 
@@ -608,3 +608,30 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Experiment results: none new.
 - Blockers/dependencies: each owner's OK on the split.
 - Commit (hash/link): see `git log` for "Split the LaTeX report among the four owners".
+
+### 2026-12-01 — Krish — RoBERTa speaker-disjoint 10-fold results (Ishaan's GPU request, done)
+- Status: Done.
+- What: `robustness speaker-roberta` for all 10 folds of both schemes (20 runs, split seed 42, training seed 42, `configs/roberta_base.yaml`), selected on each fold's validation fold, test fold predicted once. Each scheme's test folds cover all 12,836 statements exactly once (checked).
+- Results (pooled = all 12,836 test-fold predictions scored together, using `evaluation.compute_metrics`):
+
+  | RoBERTa | Pooled macro-F1 | Per-fold macro-F1 (mean +/- std) | Pooled accuracy |
+  |---|---|---|---|
+  | pooled-random (control) | 0.2764 | 0.2747 +/- 0.0147 | 0.2825 |
+  | speaker-disjoint | 0.2727 | 0.2711 +/- 0.0140 | 0.2805 |
+  | random minus disjoint | 0.0037 | | |
+
+  - Per-fold speaker-disjoint macro-F1: 0.275, 0.266, 0.267, 0.263, 0.295, 0.282, 0.288, 0.259, 0.266, 0.249 (folds 0–9). Per-fold pooled-random macro-F1: see the logs.
+  - Fold 0 reproduces the earlier single-fold run exactly (0.27498), so training is deterministic.
+  - Reading: holding speakers out costs RoBERTa 0.004, within fold noise and smaller than TF-IDF (0.011) and metadata-only (0.029) in Ishaan's runs. No evidence that the text-only model depends on seeing the speaker in training. **@Ishaan:** `final_report.md` §5 and §8 ("RoBERTa has no speaker-disjoint retraining") can now use these numbers. They are already in `report/final_report.tex` §6.3.
+- Provenance: every bundle has `git_dirty_src_or_configs: false`. Folds record commits 205442a, c9638af, c99341a or 732f0cf, because I pushed doc-only commits while the runs were going. `git diff b001b1f HEAD -- src configs` is empty, so the training code and config are identical for all 20 runs.
+- Outputs (not committed): `artifacts/robustness/speaker_disjoint/{speaker-disjoint,pooled-random}/roberta/split42_fold{0..9}_seed42/` with `bundle/`, `test.jsonl` and `metrics.json`; `artifacts/robustness/speaker_disjoint/roberta_summary.json`; logs `artifacts/robustness_roberta_{scheme}.log`. About 9.6 GB of bundles; I can upload the `test.jsonl` files if anyone needs them.
+- Also updated: `docs/MODEL_CARD.md` (speaker-disjoint and masking results); `report/final_report.tex` (filled all 6 RoBERTa speaker-disjoint `\todo{}` boxes); my status row.
+- Commands run:
+  - `HF_HUB_OFFLINE=1 python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw --split-seed 42 --scheme speaker-disjoint --out-dir artifacts/robustness/speaker_disjoint`
+  - the same with `--scheme pooled-random`
+  - pooled metrics with `evaluation.load_predictions` + `compute_metrics` over the 10 `test.jsonl` files per scheme
+  - `pytest -q`
+- Environment: RTX 4070 Laptop GPU, Python 3.11, torch 2.14.1+cu126, transformers 5.23.0. About 3.3 min per run, 70 min total.
+- Remaining: none assigned, except my report sections (4.3, 6.2) and report integration.
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Record RoBERTa speaker-disjoint 10-fold results".

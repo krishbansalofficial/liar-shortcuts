@@ -27,7 +27,8 @@ Official LIAR v1.0 split. Test was evaluated once, after each model was selected
 - **Baselines (test macro-F1):** TF-IDF + LogReg 0.251; metadata-only 0.248; metadata + credit counts 0.380, which is a leakage diagnostic, not a fair comparator.
 - **Weakest class:** pants-fire (test F1 0.212, recall 0.15). Only 47% of seed-42 test errors (429 of 905) go to a neighbouring label.
 - **Lexical probes (official test, 3 seeds):** removing or replacing "Obama" flips 26-29% of predictions toward "truer". Swapping party names flips 5%, the same as the surface-form control. See `docs/report/lexical_probes.md`.
-- **Not yet reported:** speaker-disjoint and entity-masking results (Ishaan).
+- **Speaker-disjoint stress test (not a benchmark score):** retrained with the same config on Ishaan's 10-fold cross-validation over all 12,836 statements (split seed 42, training seed 42). Pooled macro-F1 0.273 when no test speaker appears in training vs. 0.276 on random folds (per fold 0.271 +/- 0.014 vs. 0.275 +/- 0.015). The 0.004 gap is within fold noise, smaller than for TF-IDF (0.011) and metadata-only (0.029). Protocol: `docs/ROBUSTNESS_PROTOCOL.md`.
+- **Entity masking (Ishaan, models frozen):** replacing every named entity with its type lowers test macro-F1 from 0.279 to 0.239 (3 seeds) and changes 23% of predictions; the loss is mostly in pants-fire and barely-true. See `docs/report/results.md`.
 - Details: `docs/report/training.md`. Report official test separately from speaker-disjoint and perturbation results. Macro-F1 is primary.
 
 ## Limitations
