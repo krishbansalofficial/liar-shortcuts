@@ -62,7 +62,21 @@ Text models (TF-IDF, RoBERTa) must read only `statement`. For the credit-count l
 policy and per-field statistics, see `docs/DATA_DICTIONARY.md`.
 
 ## Prediction artifact
-JSONL record should include example_id, gold_label, predicted_label, probabilities in canonical order, model_name, split, seed. Keep large artifacts outside Git.
+**Status: frozen (Ishaan, 2026-11-30). Same fields as the earlier draft, so existing files need no conversion.** Anushka and Krish: please confirm in the handoff.
+
+One UTF-8 JSON object per line, one file per model, split and seed. Files stay outside Git.
+
+| Key | Type | Rule |
+|---|---|---|
+| `example_id` | str | From the loader; unique within a file. Probe files append `::<probe>`. |
+| `gold_label` | str | Canonical label string. |
+| `predicted_label` | str | Canonical label with the highest probability. |
+| `probabilities` | list of 6 floats | Canonical label order, non-negative, sum to 1 within 1e-4. |
+| `model_name` | str | Same value on every line. |
+| `split` | str | `validation`, `test`, `probe-original`, `probe-edited`, `test-original`, `test-masked`, `speaker-disjoint-test` or `pooled-random-test`. Same value on every line. |
+| `seed` | int | Training seed (split seed for the stress-test baselines). Same value on every line. |
+
+`evaluation.load_predictions(path)` enforces these rules. `evaluation.py` scores only `validation` and `test` files; the other splits belong to the stress tests.
 
 ## Model bundle
 **Status: frozen (Krish, 2026-11-27; split accepted by the team).** Owner: Krish. Omarfahdi consumes it.

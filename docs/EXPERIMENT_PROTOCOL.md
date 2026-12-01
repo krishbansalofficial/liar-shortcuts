@@ -17,6 +17,8 @@ Keep transformer text-only in this two-week scope to isolate text vs metadata si
 ## Metrics
 Primary: macro-F1. Also accuracy, macro precision/recall, per-class precision/recall/F1, confusion matrix. Optional ordinal metrics only with explicit justification of ordinal assumptions.
 
+`evaluation.py` is the authoritative implementation. Macro averages cover all six labels, and a class that is never predicted scores 0. Seed results are reported as mean and sample standard deviation (ddof=1).
+
 ## Shortcut probes
 - Metadata-only: predictive metadata signal does not by itself prove text model causally relies on it.
 - Entity masking: fixed documented procedure; manually audit a sample; masking can remove meaningful content.

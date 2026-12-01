@@ -167,7 +167,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; 57 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
-| Ishaan | Metrics and robustness suite | Not started | None recorded yet | evaluation.py metrics; speaker-disjoint stress test; entity masking (TF-IDF + RoBERTa); results tables/plots and final report (now includes Krish's probe results) | Prediction schema and model outputs |
+| Ishaan | Metrics and robustness suite | In progress | `evaluation.py`, `robustness.py` and their tests written; 95 tests pass, ruff clean; prediction schema frozen in `docs/INTERFACES.md`. No LIAR results yet | Run evaluation, entity masking, speaker-disjoint and seen/unseen tests; manual masking audit; plots; `results.md`; final report | LIAR v1.0 files needed in the working environment |
 | Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); real `roberta_s42` served in Docker (2026-11-30); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Run release checklist and tag v1.0.0 on Dec 1, once every row is Done | Other workstreams finishing (release tag only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
@@ -508,3 +508,22 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: none.
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Share roberta_s43 and roberta_s44 bundles".
+
+### 2026-11-30 — Ishaan — Evaluation and robustness code
+- Status: In progress.
+- Confirms the accepted three-way split (2026-11-27).
+- Completed:
+  - `evaluation.py`: prediction-file validation, gold-label check, accuracy, macro P/R/F1, per-class metrics, confusion matrices, seed mean and std, tables and plots.
+  - `robustness.py`: named-entity masking, speaker-disjoint split with a pooled random-split control, seen/unseen speaker comparison, and a command that runs Krish's training loop on a custom split without editing his file.
+  - Froze the prediction schema (no field changes). Updated the experiment and robustness protocols.
+- Files changed: `src/liar_shortcut_audit/{evaluation,robustness}.py`, `tests/test_{evaluation,robustness}.py`, `docs/{EXPERIMENT_PROTOCOL,ROBUSTNESS_PROTOCOL}.md`, `docs/INTERFACES.md` (Prediction artifact section only), this file (own row + this entry).
+- Commands run: `HF_HUB_OFFLINE=1 pytest -q`, `ruff check src tests`.
+- Tests and results: 95 passed, ruff clean. Tests use synthetic data and a stub entity tagger.
+- Experiment results: not run.
+- Remaining: all LIAR runs, masking audit, plots, `docs/report/results.md`, final report.
+- Blockers/dependencies:
+  - LIAR v1.0 files.
+  - **@Omarfahdi:** please add an optional dependency group with `matplotlib` and `spacy` to `pyproject.toml`. The masking command also needs the `en_core_web_sm` 3.8.0 model. Tests need none of these.
+  - **@Krish:** RoBERTa speaker-disjoint retraining needs your GPU: `python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw --split-seed 42 --out-dir artifacts/robustness/speaker_disjoint` (add `--scheme pooled-random` for the control).
+  - **@Anushka, @Krish:** please confirm the frozen prediction schema.
+- Commit (hash/link): see `git log` for "Add evaluation and robustness modules".
