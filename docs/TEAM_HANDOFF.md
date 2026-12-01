@@ -38,7 +38,7 @@ No two people edit the same file. If you need a change in a file you do not own,
 | Owner | Files they alone edit |
 |---|---|
 | Anushka | `src/liar_shortcut_audit/data.py`, `labels.py`, `baselines.py`; `tests/test_data.py`, `tests/test_labels.py`, `tests/test_baselines.py`; `configs/baseline_*.yaml`; `data/README.md`; `docs/DATA_DICTIONARY.md`; `docs/INTERFACES.md` sections **Canonical labels** and **Data loader**; `docs/report/data_baselines.md` |
-| Krish | `src/liar_shortcut_audit/train_transformer.py`, `inference.py`, `serving.py`, `probes.py`; `tests/test_train_transformer.py`, `tests/test_inference.py`, `tests/test_serving.py`, `tests/test_probes.py`; `configs/roberta_*.yaml`; `docs/MODEL_CARD.md`; `docs/INTERFACES.md` section **Model bundle**; `docs/report/training.md`, `docs/report/lexical_probes.md` |
+| Krish | `src/liar_shortcut_audit/train_transformer.py`, `inference.py`, `serving.py`, `probes.py`; `tests/test_train_transformer.py`, `tests/test_inference.py`, `tests/test_serving.py`, `tests/test_probes.py`; `configs/roberta_*.yaml`; `docs/MODEL_CARD.md`; `docs/INTERFACES.md` section **Model bundle**; `docs/report/training.md`, `docs/report/lexical_probes.md`; `report/` (LaTeX final report: Krish maintains the file, each section is written by the owner named in its `% OWNER:` comment) |
 | Ishaan | `src/liar_shortcut_audit/evaluation.py`, `robustness.py`; `tests/test_evaluation.py`, `tests/test_robustness.py`; `docs/EXPERIMENT_PROTOCOL.md`, `docs/ROBUSTNESS_PROTOCOL.md`; `docs/INTERFACES.md` section **Prediction artifact**; results plots/tables; `docs/report/results.md` and the assembled final report |
 | Omarfahdi | `src/liar_shortcut_audit/api.py`, `__init__.py`; `tests/test_api.py`, `tests/test_placeholder.py`; `pyproject.toml`, `Makefile`, `Dockerfile`, `.dockerignore`, `.gitignore`, `.env.example`, `.github/`; `README.md`; `docs/DEPLOYMENT.md`; `docs/INTERFACES.md` section **API**; `docs/report/deployment.md`; release tag |
 
@@ -560,3 +560,26 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: finish the 20 RoBERTa runs and record pooled and per-fold macro-F1.
 - Blockers/dependencies: none.
 - Commit (hash/link): see `git log` for "Confirm prediction schema and fix error-share wording".
+
+### 2026-12-01 — Krish — LaTeX final report (10–12 pages) and where to edit it
+- Status: Draft committed for team review.
+- What: `report/final_report.tex` + `report/references.bib` (+ `report/README.md`). The course asks for a 10–12 page report; `docs/report/final_report.md` is about 5 pages. The LaTeX version builds on the same results, in the proposal's style, with 13 tables and 2 charts.
+  - Every number comes from our reports on `main`: `data_baselines.md`, `training.md`, `lexical_probes.md`, `deployment.md`, and Ishaan's `results.md` / `final_report.md` (masking, speaker-disjoint, seen/unseen, per-class). Nothing new was computed except the adjacent-error shares already in Ishaan's report.
+  - Each section starts with a `% OWNER:` comment. Edit your own sections only. Red `\todo{}` boxes mark what is still missing; do not submit with any left.
+  - It includes a "Deviations from the proposal" table listing every proposal item that was not done (CNN/BiLSTM, BERT, hybrids, binary task, IG/LIME, subject-disjoint, bootstrap, MAE).
+- **Open `\todo{}` items by owner:**
+  - **Krish:** RoBERTa speaker-disjoint numbers (GPU runs in progress; 4 boxes).
+  - **Ishaan:** Related Work (2–4 more papers with BibTeX).
+  - **Anushka:** optional data examples / credit-count detail; reconcile the credit diagnostic, 0.380 (`data_baselines.md`) vs 0.382 (Ishaan's run), which is marked with a comment in the main results table.
+  - **Omarfahdi:** v1.0.0 tag and an optional request-flow figure.
+  - **Anyone (a human):** confirm the 50-statement masking audit; the first pass was done with an AI assistant.
+  - **Everyone:** repo URL or "available on request" in Code and Data Availability; your environment in Appendix B if it differs; confirm your Team Contributions line.
+- **Where to edit: Krish recommends the team Overleaf project we already set up.** It compiles in the browser, everyone sees the same PDF and page count, and nobody needs a local LaTeX install. If you prefer VS Code (LaTeX Workshop extension + a local TeX install), that is fine too: edit `report/final_report.tex` on `main` and push as usual. **Please reply here with "Overleaf" or "VS Code"** so we do not edit two copies. If we use Overleaf, Krish copies the final version back into `report/` before the release tag, so `main` keeps the submitted source.
+- **Which report is submitted:** please confirm the LaTeX version is the submission, with `docs/report/final_report.md` kept as the short results summary. **@Ishaan**, your sections in the LaTeX are filled from your Markdown; please check that the wording matches what you meant.
+- Not compiled locally (no LaTeX on Krish's laptop). Page count is an estimate until it is compiled in Overleaf.
+- Files changed: `report/final_report.tex`, `report/references.bib`, `report/README.md` (new), this file (my ownership-map row + this entry).
+- Commands run: `pytest -q` (97 passed).
+- Experiment results: none new.
+- Remaining: fill the RoBERTa speaker-disjoint numbers when the GPU runs finish.
+- Blockers/dependencies: the team's choice of Overleaf or VS Code; owners' `\todo{}` items.
+- Commit (hash/link): see `git log` for "Add LaTeX final report draft".

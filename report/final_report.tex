@@ -1,0 +1,896 @@
+% =====================================================================
+% Final report: LIAR shortcut audit
+% Compile:  pdflatex final_report && bibtex final_report && pdflatex final_report && pdflatex final_report
+% (Overleaf: upload final_report.tex + references.bib, compiler pdfLaTeX.)
+%
+% Every number in this file comes from docs/report/*.md, docs/MODEL_CARD.md,
+% docs/DATA_DICTIONARY.md or artifacts/ on main as of 2026-11-30.
+% Red \todo{} boxes mark text that is NOT written yet. Do not submit with any left.
+% Section owners are marked with "% OWNER:" comments.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{patterns}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newcommand{\liar}{\textsc{liar}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\title{Can AI Detect Misinformation Without Relying on Keywords?\\[4pt]
+\large A Shortcut-Learning Audit of Six-Way \liar{} Classification}
+\author{Anushka Nimbekar \and Krish Bansal \and Ishaan Gadkari \and Omarfahdi Abed\\[4pt]
+\normalsize Virginia Tech, Blacksburg, Virginia, USA}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------
+% OWNER: Krish (draft) -- every member reviews. Update the last two
+% sentences once Ishaan's speaker-disjoint and masking numbers exist.
+\begin{abstract}
+We study whether models that classify political statements by truthfulness learn
+from what a statement says or from shortcuts such as who said it, which entities it
+names, and how it is framed. On the six-way \liar{} benchmark we compare a TF-IDF
+logistic regression, a metadata-only model, and a text-only RoBERTa-base model,
+under a protocol that selects every model on validation macro-F1 and evaluates the
+official test split once. Text-only RoBERTa reaches a test macro-F1 of
+$0.279 \pm 0.011$ over three seeds, against $0.251$ for TF-IDF and $0.248$ for a
+model that never sees the statement and uses only speaker, party, state, job,
+subject and venue. A variant that adds the speaker's credit-history counts reaches
+$0.380$, but we show this mostly reflects label leakage. Controlled lexical probes
+show that both text models are sensitive to the name ``Obama'': replacing or
+removing it changes 26--29\% of RoBERTa predictions and 35--44\% of TF-IDF
+predictions, in both cases toward ``truer'' ratings, while swapping party names
+moves RoBERTa no more than a meaning-preserving control edit.
+Masking named entities lowers RoBERTa's test macro-F1 from 0.279 to 0.239 and
+changes 23\% of its predictions. Holding speakers out in 10-fold cross-validation
+costs the metadata-only model 0.029 macro-F1 and TF-IDF 0.011.
+\todo{Krish: RoBERTa speaker-disjoint result (GPU run in progress).}
+We release code, model bundles and a small inference service, and we stress that
+the models reproduce historical PolitiFact ratings; they do not verify claims.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+% OWNER: Krish
+Misinformation spreads faster than human fact-checkers can respond, which makes
+automatic credibility signals attractive. A model that scores well on a benchmark,
+however, may not be doing what its score suggests. Shortcut learning
+\citep{geirhos2020shortcut} describes models that exploit features which happen to
+correlate with labels in the training distribution but are not the intended cue.
+In natural language inference, for example, models learned to predict entailment
+from lexical overlap and from annotation artifacts in the hypothesis alone
+\citep{mccoy2019right,gururangan2018annotation}.
+
+Political fact-checking data is especially exposed to this risk. In \liar{}
+\citep{wang2017liar} the same speakers appear many times, some speakers are rated
+far more harshly than others, and statements are short (about 18 tokens), so a model
+can do well by recognising a name, a party, or a topic rather than by assessing the
+claim. Our proposal therefore asked: \emph{are models recognising patterns in the
+language, or relying on keywords, political themes and information about who made
+the statement?}
+
+This report answers that question for three model families under one shared
+protocol. Our contributions are:
+\begin{enumerate}
+  \item A reproducible six-way benchmark on the official \liar{} split with TF-IDF,
+        metadata-only and text-only RoBERTa models, all selected on validation
+        macro-F1 with the test split used once (Sections~\ref{sec:data}--\ref{sec:results}).
+  \item An audit of the credit-history fields showing that they leak labels across
+        statements and splits, and a diagnostic that quantifies the effect
+        (Section~\ref{sec:metadata}).
+  \item Controlled single-edit lexical probes with a meaning-preserving control,
+        reported for three RoBERTa seeds and TF-IDF (Section~\ref{sec:probes}).
+  \item A speaker-disjoint stress test and a named-entity masking experiment
+        (Sections~\ref{sec:speaker}--\ref{sec:masking}).
+  \item An open implementation: data loader with split audit, training and inference
+        code, versioned model bundles, a FastAPI service with Docker and CI
+        (Section~\ref{sec:system}).
+\end{enumerate}
+
+% =====================================================================
+\section{Related Work}
+% OWNER: Ishaan (expand to ~0.5 page). Starter text below is accurate; add more.
+\paragraph{Fake-news and claim classification.} \citet{wang2017liar} introduced
+\liar{} and reported that a text-only CNN \citep{kim2014cnn} reaches about 27\%
+test accuracy on the six-way task, with speaker metadata adding several points.
+Pretrained transformers such as BERT \citep{devlin2019bert} and RoBERTa
+\citep{liu2019roberta} are now the standard text encoders for this kind of task.
+
+\paragraph{Shortcut learning and behavioural testing.} \citet{geirhos2020shortcut}
+survey shortcut learning across domains. \citet{mccoy2019right} and
+\citet{gururangan2018annotation} show that strong NLI scores can come from
+heuristics and dataset artifacts. CheckList \citep{ribeiro2020checklist} proposes
+targeted behavioural tests, including invariance tests in which an edit should not
+change the prediction; our lexical probes follow this idea. Attribution methods such
+as LIME \citep{ribeiro2016lime} and integrated gradients \citep{sundararajan2017ig}
+explain individual predictions; we planned to use them but did not
+(Section~\ref{sec:deviations}).
+
+\todo{Ishaan: add 2--4 papers on LIAR follow-ups or speaker/metadata effects in fact-checking, with full BibTeX entries.}
+
+% =====================================================================
+\section{Data}\label{sec:data}
+% OWNER: Anushka
+We use the original \liar{} v1.0 release \citep{wang2017liar}: 12,836 short
+statements from PolitiFact, each rated by an editor on six levels from
+\emph{pants on fire} to \emph{true}. We keep the official split
+(Table~\ref{tab:labels}). The downloaded archive and all three files match our
+recorded SHA-256 hashes; every row has exactly 14 tab-separated fields; and no
+statement ID appears in more than one split. Nine statement texts recur between
+train and an evaluation split (mostly short items such as ``On Common Core.''); we
+keep them to preserve the official benchmark.
+
+\begin{table}[H]
+\centering
+\caption{Label distribution of \liar{} v1.0 (official split). Labels are listed in
+our canonical order, which is also the ordinal order used by the probes.}
+\label{tab:labels}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Split & Rows & pants-fire & false & barely-true & half-true & mostly-true & true\\
+\midrule
+Train & 10,269 & 842 & 1,998 & 1,657 & 2,123 & 1,966 & 1,683\\
+Validation & 1,284 & 116 & 263 & 237 & 248 & 251 & 169\\
+Test & 1,283 & 92 & 250 & 214 & 267 & 249 & 211\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each row carries the statement, a label, and metadata: subject(s), speaker, the
+speaker's job, state, party, venue (``context''), and five credit-history counts.
+The mean statement length is 17.9 whitespace tokens. Raw files contain literal
+quote characters, so they must be parsed with quoting disabled. Missing metadata is
+represented as an empty string, mapped to a \texttt{<missing>} category for the
+metadata models.
+
+Two properties matter for the shortcut question.
+\begin{itemize}
+  \item \textbf{Speakers repeat across splits.} 84\% of test statements (1,083 of
+        1,283) and 83\% of validation statements (1,063 of 1,284) come from a
+        speaker who also appears in train. On the official split, recognising a
+        speaker is therefore useful.
+  \item \textbf{The credit-history counts leak labels.} The author README describes
+        the counts as the speaker's total history \emph{including the current
+        statement}. Following \citet{wang2017liar} we subtract each row's own label.
+        For 34 rows the relevant count was already zero, so the README's claim does
+        not hold everywhere; we clip at zero and flag those rows. More importantly,
+        the counts are one snapshot per speaker, so they also include the labels of
+        that speaker's validation and test statements. Subtracting the own label
+        cannot remove this cross-split leakage.
+\end{itemize}
+
+\todo{Anushka: optional -- add 1 example statement per label from train (not test), or a short paragraph on subject/party distribution, if space is needed.}
+
+% =====================================================================
+\section{Methods}\label{sec:methods}
+
+\subsection{Protocol}
+% OWNER: Ishaan (protocol) -- current text matches docs/EXPERIMENT_PROTOCOL.md
+All models are trained on train only. Hyperparameters and checkpoints are selected
+by validation macro-F1, and the official test split is evaluated once per frozen
+model. No threshold, checkpoint or probe setting is chosen using test labels. Every
+model writes predictions in one shared schema (example ID, gold label, predicted
+label, the six probabilities in canonical order, model name, split and seed), so all
+metrics in this report are computed from saved prediction files rather than inside
+training code.
+
+\subsection{Classical baselines}
+% OWNER: Anushka
+We use scikit-learn \citep{pedregosa2011sklearn} with seed 42.
+\begin{itemize}
+  \item \textbf{Majority class:} predicts the training class prior.
+  \item \textbf{TF-IDF + logistic regression} on the statement: lowercased unigrams
+        and bigrams, \texttt{min\_df}=2, sublinear term frequency.
+  \item \textbf{TF-IDF + linear SVM}, calibrated to produce probabilities.
+  \item \textbf{Metadata-only logistic regression:} one-hot speaker, party, state, job,
+        subject and context. It never sees the statement and excludes the credit
+        counts.
+  \item \textbf{Metadata + credit counts} (leakage diagnostic): the above plus the
+        five own-label-adjusted counts.
+\end{itemize}
+For each linear model we search the inverse regularisation strength
+$C \in \{0.01, 0.03, 0.1, 0.3, 1, 3, 10\}$ and class weighting
+$\in\{\text{none},\text{balanced}\}$ on validation macro-F1. Re-running the
+pipeline produces byte-identical prediction files. The full run takes about
+5.5 minutes on a laptop CPU.
+
+\subsection{Text-only RoBERTa}
+% OWNER: Krish
+We fine-tune \texttt{roberta-base} \citep{liu2019roberta} with Hugging Face
+Transformers \citep{wolf2020transformers} as a six-way classifier over the
+statement text only. We deliberately give the transformer no speaker or metadata, so
+that any speaker effect it shows must come through the words of the statement
+(for example, a name inside it). Table~\ref{tab:hparams} lists the configuration;
+we did not tune it.
+
+\begin{table}[H]
+\centering
+\caption{RoBERTa fine-tuning configuration (\texttt{configs/roberta\_base.yaml}).}
+\label{tab:hparams}
+\begin{tabular}{ll@{\hspace{2.5em}}ll}
+\toprule
+Base model & \texttt{roberta-base} & Max sequence length & 128 tokens\\
+Optimiser & AdamW & Learning rate & $2\times10^{-5}$\\
+Weight decay & 0.01 & Warm-up & 6\% of steps, then linear decay\\
+Epochs & 3 & Batch size (train / eval) & 16 / 32\\
+Loss & unweighted cross-entropy & Gradient-norm clip & 1.0\\
+Precision & fp16 (CUDA) & Seeds & 42 (primary), 43, 44\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After each epoch we score validation macro-F1 and keep the best epoch (ties keep the
+earlier one). Test labels are never loaded during training. One run takes about
+3.3 minutes on an NVIDIA RTX 4070 Laptop GPU. Seed 42 was fixed as the primary model
+before any test evaluation. The selected checkpoint is saved as a versioned
+\emph{bundle}: the weights, the tokenizer and a \texttt{bundle.json} recording the
+label order, maximum length, seed, selected epoch, training configuration and the git
+commit it was trained from, together with whether the source tree had uncommitted
+changes. The loader refuses a bundle whose label order, in either
+\texttt{bundle.json} or the model's own classification head, differs from the
+canonical order. All three seeds were trained from a clean commit; re-running them
+produced byte-identical prediction files.
+
+\subsection{Evaluation metrics}
+% OWNER: Ishaan
+We report accuracy and macro-averaged precision, recall and F1, with macro-F1 as the
+primary metric because \emph{pants-fire} has about half as many examples as the other
+classes:
+\begin{equation}
+F1_c = \frac{2P_cR_c}{P_c+R_c},\qquad \text{Macro-}F1 = \frac{1}{K}\sum_{c=1}^{K} F1_c,
+\end{equation}
+where $P_c$ and $R_c$ are the precision and recall of class $c$ and $K=6$. We also
+report per-class F1 and confusion matrices. Because the labels are ordered, we report
+the share of errors that land on an adjacent label. All metrics come from one module
+that validates every prediction file against the shared schema before scoring it;
+macro averages cover all six labels, a class that is never predicted scores 0, and
+seed results are the mean and sample standard deviation. We did not compute the
+mean absolute error or run the paired bootstrap test planned in the proposal
+(Section~\ref{sec:deviations}).
+
+% =====================================================================
+\section{Results on the Official Split}\label{sec:results}
+% OWNER: Ishaan assembles; numbers below are from Anushka's and Krish's reports.
+% When evaluation.py exists, regenerate every number from the prediction files and
+% confirm they match (they should, to 3 decimals).
+
+Table~\ref{tab:main} and Figure~\ref{fig:main} compare all models on the official
+test split.
+
+\begin{table}[H]
+\centering
+\caption{Official \liar{} split. Macro-F1 is the primary metric. RoBERTa is the mean
+$\pm$ standard deviation over seeds 42, 43 and 44; the linear models are
+deterministic (seed 42). $^\dagger$Uses leaking credit-history counts; a diagnostic,
+not a fair comparator.}
+\label{tab:main}
+\begin{tabular}{llcccc}
+\toprule
+Model & Input & Selected & Val macro-F1 & Test macro-F1 & Test acc.\\
+\midrule
+Majority class & none & -- & 0.054 & 0.057 & 0.208\\
+TF-IDF + LinearSVC & statement & $C{=}0.3$ & 0.243 & 0.219 & 0.246\\
+TF-IDF + LogReg & statement & $C{=}3$, balanced & 0.266 & 0.251 & 0.251\\
+Metadata-only LogReg & metadata & $C{=}0.03$ & 0.274 & 0.248 & 0.255\\
+\textbf{RoBERTa (text only)} & statement & best epoch & 0.272 $\pm$ 0.009 & \textbf{0.279 $\pm$ 0.011} & 0.293 $\pm$ 0.002\\
+\midrule
+% Anushka's data_baselines.md: 0.380 / 0.386. Ishaan's regenerated run: 0.382 / 0.390.
+% Reconcile before submitting (flagged in TEAM_HANDOFF 2026-12-01).
+Metadata + credit$^\dagger$ & metadata + counts & $C{=}10$, balanced & 0.384 & 0.380 & 0.386\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.82\linewidth, height=6.2cm,
+  xmin=0, xmax=0.42,
+  xlabel={Test macro-F1},
+  symbolic y coords={maj,svm,meta,lr,rob,leak},
+  ytick=data, y dir=reverse,
+  yticklabels={Majority,TF-IDF + SVM,Metadata-only,TF-IDF + LogReg,RoBERTa (text),Meta + credit (leaky)},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\footnotesize, /pgf/number format/.cd, fixed, precision=3},
+  bar width=9pt, enlarge y limits=0.12,
+  axis x line*=bottom, axis y line*=left,
+]
+\addplot[fill=blue!45, draw=blue!70!black] coordinates {
+  (0.057,maj) (0.219,svm) (0.248,meta) (0.251,lr) (0.279,rob)};
+\addplot[fill=gray!35, draw=gray!70!black, postaction={pattern=north east lines}] coordinates {
+  (0.380,leak)};
+\end{axis}
+\end{tikzpicture}
+\caption{Official test macro-F1. The grey bar uses label-leaking credit counts. The
+RoBERTa bar is the three-seed mean.}
+\label{fig:main}
+\end{figure}
+
+\paragraph{Text versus metadata.} TF-IDF on the statement (0.251) and a model that
+never sees the statement (0.248) are essentially tied. Who said something, and
+where, predicts the historical rating about as well as a bag of words over what was
+said. RoBERTa improves on both by about 0.03 macro-F1. That gap is roughly three
+seed standard deviations; it is suggestive, but we did not run a significance test.
+
+\paragraph{Where the errors are.} Table~\ref{tab:perclass} gives per-class F1 and
+Table~\ref{tab:confusion} the confusion matrix of the primary RoBERTa model.
+\emph{Pants-fire} is RoBERTa's hardest class (seed 42: F1 0.212, recall 0.15): it is
+the smallest class and the model often moves those statements to \emph{false}. The
+metadata-only model does best on \emph{pants-fire} (F1 0.275), consistent with
+source types such as chain emails being informative for that label. Of RoBERTa's 905
+seed-42 test errors, 429 (47\%) land on an adjacent label (52\% and 50\% for seeds
+43 and 44), compared with 44\% for TF-IDF (422 of 961) and 45\% for metadata-only
+(427 of 956). Neither model has learned the ordinal structure well; confusions between
+distant labels such as \emph{false} and \emph{true} remain common.
+
+\begin{table}[H]
+\centering
+\caption{Per-class test F1. RoBERTa is the mean over three seeds.}
+\label{tab:perclass}
+\begin{tabular}{lcccccc}
+\toprule
+ & pants-fire & false & barely-true & half-true & mostly-true & true\\
+\midrule
+RoBERTa (3 seeds) & 0.232 & 0.345 & 0.249 & 0.269 & 0.327 & 0.251\\
+TF-IDF + LogReg & 0.244 & 0.316 & 0.237 & 0.210 & 0.238 & 0.258\\
+Metadata-only & 0.275 & 0.290 & 0.138 & 0.260 & 0.288 & 0.239\\
+TF-IDF + LinearSVC & 0.161 & 0.343 & 0.102 & 0.257 & 0.240 & 0.214\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Test confusion matrix of RoBERTa seed 42 (rows: gold, columns: predicted).
+Bold cells are correct predictions.}
+\label{tab:confusion}
+\begin{tabular}{lrrrrrr}
+\toprule
+Gold $\downarrow$ / Pred $\rightarrow$ & pants-fire & false & barely-true & half-true & mostly-true & true\\
+\midrule
+pants-fire  & \textbf{14} & 29 & 14 & 13 & 9 & 13\\
+false       & 5 & \textbf{92} & 30 & 42 & 43 & 38\\
+barely-true & 9 & 48 & \textbf{49} & 38 & 39 & 31\\
+half-true   & 8 & 46 & 25 & \textbf{69} & 66 & 53\\
+mostly-true & 2 & 37 & 13 & 52 & \textbf{87} & 58\\
+true        & 2 & 30 & 5 & 29 & 78 & \textbf{67}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Training dynamics and seed variance.} Table~\ref{tab:seeds} lists the
+three seeds. Validation macro-F1 was still rising at epoch 3 for seeds 42 and 44, so
+three epochs is likely not optimal; we kept the budget fixed rather than tune it.
+
+\begin{table}[H]
+\centering
+\caption{RoBERTa seeds. Each checkpoint was selected on validation macro-F1 before
+the test split was evaluated.}
+\label{tab:seeds}
+\begin{tabular}{lccccc}
+\toprule
+Seed & Selected epoch & Val macro-F1 & Val acc. & Test macro-F1 & Test acc.\\
+\midrule
+42 (primary) & 3 & 0.281 & 0.287 & 0.283 & 0.295\\
+43 & 2 & 0.264 & 0.287 & 0.267 & 0.292\\
+44 & 3 & 0.271 & 0.278 & 0.287 & 0.291\\
+\midrule
+Mean $\pm$ std & & 0.272 $\pm$ 0.009 & 0.284 $\pm$ 0.005 & 0.279 $\pm$ 0.011 & 0.293 $\pm$ 0.002\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Shortcut Audit}\label{sec:audit}
+For each comparison we report the sample size, model, split, transformation and
+metric change, and we name the main confounds. A change after an edit is evidence of
+\emph{sensitivity} to the edited feature; it is not proof that the original
+prediction \emph{relied} on it.
+
+\subsection{Metadata signal and credit-count leakage}\label{sec:metadata}
+% OWNER: Anushka
+The metadata-only model matches text-only TF-IDF (0.248 vs.\ 0.251 test macro-F1).
+Its strongest features for \emph{pants-fire} are source types such as
+\texttt{chain-email} and \texttt{blog-posting}, individual speakers such as
+\texttt{donald-trump}, and the \texttt{party=none} category. TF-IDF's top
+\emph{pants-fire} n-grams include names and topics: ``obama'', ``obamas'',
+``muslim'', ``socialists'' and ``border''. These are the candidate shortcuts we test
+in Sections~\ref{sec:probes}--\ref{sec:masking}.
+
+Adding the adjusted credit counts lifts macro-F1 from 0.248 to 0.380. Because the
+counts include labels from the speaker's other statements, including those in the
+evaluation splits, most of this gain is leakage rather than legitimate prior
+information about the speaker. Results that use these counts should not be compared
+with text-only models as if they were ordinary metadata. This also means the
+metadata-only result shows that speaker information is \emph{available} as a
+shortcut in \liar{}; it does not show that the text models use it.
+
+\todo{Anushka: optional -- 2--3 sentences on how large the gain from credit counts is per class, or a feature-weight table, if space allows.}
+
+\subsection{Controlled lexical probes}\label{sec:probes}
+% OWNER: Krish
+\paragraph{Procedure.} Each probe applies \emph{one} case-sensitive regular-expression
+edit to every official test statement it matches; statements it does not match are
+excluded (Table~\ref{tab:probes-def}). Probes need no gold labels, and no model or
+probe setting was chosen from these results. We probe the three frozen RoBERTa seeds
+and the selected TF-IDF model (refit on train with the recorded selection, which
+reproduces its reported scores exactly). For each probe we report:
+\begin{itemize}
+  \item \textbf{Flip rate:} $\frac{1}{M}\sum_{j=1}^{M}\mathbf{1}[f(x'_j)\ne f(x_j)]$, the
+        share of the $M$ edited statements whose predicted label changes.
+  \item \textbf{Truth shift:} the mean change in the expected label index
+        $\sum_i p_i\, i$, with $0=$ \emph{pants-fire} and $5=$ \emph{true}. Positive
+        means the edit makes the model rate the statement as truer.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Lexical probes. Each changes one factor of the statement.}
+\label{tab:probes-def}
+\begin{tabular}{lll}
+\toprule
+Probe & Edit & Purpose\\
+\midrule
+obama\_to\_bush & (Barack) Obama $\rightarrow$ Bush & swap a Democratic for a Republican president\\
+obama\_anonymized & (President) (Barack) Obama $\rightarrow$ the president & remove the named identity\\
+party\_swap & Democrat(s) $\leftrightarrow$ Republican(s) & swap parties, both directions\\
+muslim\_to\_christian & Muslim(s) $\rightarrow$ Christian(s) & religious group TF-IDF ties to pants-fire\\
+says\_prefix\_removed & drop leading ``Says '' & \liar{}'s editorial framing; claim unchanged\\
+percent\_symbol & percent $\rightarrow$ \% & surface-form control\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Lexical probes on the official test split. RoBERTa flip rate is the mean
+$\pm$ std over three seeds; truth shift is the three-seed mean. TF-IDF is a single
+deterministic model.}
+\label{tab:probes}
+\begin{tabular}{lrcccc}
+\toprule
+ & & \multicolumn{2}{c}{RoBERTa (3 seeds)} & \multicolumn{2}{c}{TF-IDF + LogReg}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Probe & $n$ & Flip rate & Truth shift & Flip rate & Truth shift\\
+\midrule
+obama\_to\_bush & 94 & 0.287 $\pm$ 0.018 & $+0.310$ & 0.436 & $+0.495$\\
+obama\_anonymized & 94 & 0.262 $\pm$ 0.055 & $+0.192$ & 0.351 & $+0.134$\\
+party\_swap & 61 & 0.049 $\pm$ 0.043 & $-0.049$ & 0.344 & $-0.011$\\
+muslim\_to\_christian & 5 & 0.067 $\pm$ 0.115 & $+0.029$ & 0.400 & $+0.379$\\
+says\_prefix\_removed & 286 & 0.148 $\pm$ 0.033 & $-0.014$ & 0.143 & $+0.101$\\
+percent\_symbol (control) & 125 & 0.051 $\pm$ 0.030 & $-0.045$ & 0.272 & $-0.246$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.95\linewidth, height=6cm, ymin=0, ymax=0.5,
+  ylabel={Flip rate},
+  symbolic x coords={p1,p2,p3,p4,p5,p6},
+  xtick=data,
+  xticklabels={obama\_to\_bush,obama\_anon.,party\_swap,muslim\_to\_chr.,says\_removed,percent (ctrl)}, x tick label style={font=\footnotesize, rotate=20, anchor=north east},
+  bar width=11pt, enlarge x limits=0.1,
+  legend style={at={(0.98,0.97)}, anchor=north east, font=\footnotesize},
+  axis x line*=bottom, axis y line*=left,
+]
+\addplot[fill=blue!45, draw=blue!70!black, error bars/.cd, y dir=both, y explicit]
+  coordinates {
+  (p1,0.287) +- (0,0.018)
+  (p2,0.262) +- (0,0.055)
+  (p3,0.049) +- (0,0.043)
+  (p4,0.067) +- (0,0.115)
+  (p5,0.148) +- (0,0.033)
+  (p6,0.051) +- (0,0.030)};
+\addplot[fill=orange!55, draw=orange!70!black] coordinates {
+  (p1,0.436) (p2,0.351) (p3,0.344) (p4,0.400) (p5,0.143) (p6,0.272)};
+\legend{RoBERTa (mean $\pm$ std, 3 seeds), TF-IDF + LogReg}
+\end{axis}
+\end{tikzpicture}
+\caption{Flip rates per probe. The control (right) shows how much each model moves
+under an edit that should not matter. muslim\_to\_christian matches only 5 statements.}
+\label{fig:probes}
+\end{figure}
+
+\paragraph{Findings.}
+\begin{itemize}
+  \item \textbf{Both models are sensitive to the name ``Obama''.} Replacing or
+        removing it flips 26--29\% of RoBERTa predictions, five times its control
+        rate, and 35--44\% of TF-IDF predictions. Both models then rate the statement
+        as truer (positive truth shift). This is consistent with an association
+        between this entity and lower ratings in \liar{}. Table~\ref{tab:probe-ex}
+        shows real examples.
+  \item \textbf{RoBERTa barely reacts to party names.} Its party-swap flip rate
+        (0.049) equals its control (0.051). TF-IDF flips 34\% of party-swap edits.
+  \item \textbf{TF-IDF is unstable under any edit.} It flips 14--44\% of predictions
+        on every probe, including 27\% on the control. RoBERTa's control flip rate is
+        about 5\%, so its larger flips on the name probes are meaningful relative to
+        its own baseline.
+  \item \textbf{The ``Says'' prefix carries signal.} Removing \liar{}'s editorial
+        ``Says \ldots'' framing flips about 15\% of predictions for both models,
+        although the claim itself is unchanged.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Real obama\_to\_bush flips (RoBERTa seed 42, official test). The probe
+replaces only the name; ``President'' is kept.}
+\label{tab:probe-ex}
+\small
+\begin{tabular}{p{0.62\linewidth}lcc}
+\toprule
+Original statement & Gold & Original pred. & Edited pred.\\
+\midrule
+``President Obama has the lowest public approval ratings of any president in modern times.'' & pants-fire & mostly-true & true\\
+``Barack Obama `is more to the left of the announced Socialist in the United States Senate.'\,'' & barely-true & false & true\\
+``Says President Barack Obama spent nearly a trillion dollars on make-work government jobs.'' & false & barely-true & half-true\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Caveats.} (1) muslim\_to\_christian matches only five test statements and
+is inconclusive. (2) TF-IDF's tokenizer drops ``\%'', so for TF-IDF the control
+deletes the word ``percent'' rather than changing its form; it is a true control only
+for RoBERTa. (3) Flip rate counts any change, including one-step changes such as
+\emph{half-true}$\rightarrow$\emph{mostly-true}. (4) Swapping a name can change what a
+claim means and how plausible it is (a statement about Obama's stimulus bill is not
+true of Bush), so these edits are not perfect counterfactuals. (5) Three seeds, no
+confidence intervals.
+
+\subsection{Speaker-disjoint stress test}\label{sec:speaker}
+% OWNER: Ishaan
+\paragraph{Procedure.} Because 84\% of official test statements come from speakers
+seen in training, the official split cannot show how models behave on new speakers.
+We pool all 12,836 statements and run 10-fold cross-validation twice, with split
+seed 42. In the \emph{speaker-disjoint} scheme, folds come from scikit-learn's
+\texttt{StratifiedGroupKFold} grouped by normalised speaker (lower-cased, whitespace
+collapsed; a statement without a speaker forms its own group), so no speaker crosses
+folds. The \emph{pooled-random} control uses \texttt{StratifiedKFold} without
+grouping, so it shares the pooling, fold sizes and label stratification. For fold
+$k$, fold $k$ is the test set, fold $(k{+}1) \bmod 10$ the validation set, and the
+other eight folds the training set. Each model is selected on its validation fold
+and predicts its test fold once, so every statement is tested exactly once per
+scheme. We report macro-F1 over all pooled test predictions and the mean and
+standard deviation over folds. RoBERTa is retrained per fold with the unchanged
+training code and configuration (Table~\ref{tab:hparams}, training seed 42).
+
+Folds have 1,281--1,289 statements and 309--341 speakers each, but one speaker
+(\texttt{barack-obama}, 616 statements) makes up 48\% of fold~0; a single fold is
+therefore not representative, which is why we cross-validate over all ten. Because
+official test statements enter training here, these scores are a stress test and
+must not be compared with the benchmark in Table~\ref{tab:main}.
+
+\begin{table}[H]
+\centering
+\caption{Speaker-disjoint stress test (10-fold cross-validation, split seed 42).
+``Pooled'' scores all 12,836 test-fold predictions together; ``per fold'' is the
+mean $\pm$ std over the ten folds. $\Delta$ is pooled-random minus speaker-disjoint
+pooled macro-F1.}
+\label{tab:speaker}
+\begin{tabular}{lccccc}
+\toprule
+ & Official test & \multicolumn{2}{c}{Pooled-random} & \multicolumn{2}{c}{Speaker-disjoint}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Model & macro-F1 & pooled & per fold & pooled & per fold \\
+\midrule
+TF-IDF + LogReg & 0.251 & 0.247 & 0.247 $\pm$ 0.012 & 0.236 & 0.235 $\pm$ 0.010\\
+Metadata-only & 0.248 & 0.253 & 0.251 $\pm$ 0.016 & 0.224 & 0.221 $\pm$ 0.014\\
+RoBERTa (text) & 0.279 & \multicolumn{4}{c}{\todo{Krish: GPU run in progress}}\\
+Majority class & 0.057 & 0.057 & 0.057 $\pm$ 0.000 & 0.057 & 0.057 $\pm$ 0.000\\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\begin{tabular}{lc}
+\toprule
+Model & $\Delta$ (random $-$ disjoint)\\
+\midrule
+TF-IDF + LogReg & 0.011\\
+Metadata-only & 0.029\\
+RoBERTa (text) & \todo{Krish}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Seen and unseen speakers on the official split.} As a check that needs no
+retraining, we also split the official test predictions by whether the speaker
+appears in train (Table~\ref{tab:seen}). The unseen group is small (200 statements)
+and has a different label mix (11\% \emph{pants-fire} vs.\ 6.5\% among seen
+speakers), so these numbers are indicative only.
+
+\begin{table}[H]
+\centering
+\caption{Official test macro-F1 for statements whose speaker does or does not
+appear in train. RoBERTa: mean $\pm$ std over three seeds.}
+\label{tab:seen}
+\begin{tabular}{lcc}
+\toprule
+Model & Seen speakers ($n{=}1{,}083$) & Unseen speakers ($n{=}200$)\\
+\midrule
+RoBERTa (text) & 0.279 $\pm$ 0.016 & 0.264 $\pm$ 0.023\\
+TF-IDF + LogReg & 0.258 & 0.195\\
+Metadata-only & 0.254 & 0.209\\
+Metadata + credit$^\dagger$ & 0.416 & 0.192\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings.} The metadata-only model loses the most when speakers are held
+out (0.029 pooled macro-F1), which fits with part of its score coming from speaker
+identity; it still far exceeds the majority class using party, job, state, subject
+and venue. The TF-IDF gap (0.011) is about one fold standard deviation, so it is weak
+evidence. On the official split, the leaking credit-count model collapses from 0.416
+to 0.192 on unseen speakers, which supports our reading that its high score comes
+from speaker-level label totals. RoBERTa's seen/unseen gap is smaller than TF-IDF's,
+but its seeds disagree in size and the unseen group is small.
+\todo{Krish: add RoBERTa cross-validation finding when the GPU run finishes.}
+
+\subsection{Named-entity masking}\label{sec:masking}
+% OWNER: Ishaan
+\paragraph{Procedure.} The lexical probes edit one name at a time. To test entity
+sensitivity at scale, we mask every named entity in the official test statements and
+re-score the frozen models. spaCy's \texttt{en\_core\_web\_sm} 3.8.0 tags entities, and
+each PERSON, NORP, FAC, ORG, GPE, LOC, PRODUCT, EVENT, WORK\_OF\_ART, LAW or LANGUAGE
+span is replaced by its type in brackets, e.g.\ \texttt{[PERSON]}. Numbers, dates,
+money, percentages and quantities stay, because they carry the content of a claim
+rather than an identity. Masking changes 1,005 of the 1,283 test statements; the most
+masked types are PERSON (606 spans), GPE (477), ORG (376) and NORP (209). We report
+$\Delta_{\mathrm{mask}} = F1_{\mathrm{orig}} - F1_{\mathrm{masked}}$ and the flip rate.
+
+\begin{table}[H]
+\centering
+\caption{Named-entity masking on the official test split (models frozen). RoBERTa:
+mean $\pm$ std over three seeds.}
+\label{tab:masking}
+\begin{tabular}{llccccc}
+\toprule
+Rows & Model & $n$ & Macro-F1 orig. & Macro-F1 masked & $\Delta_{\mathrm{mask}}$ & Flip rate\\
+\midrule
+\multirow{2}{*}{All} & RoBERTa & 1,283 & 0.279 $\pm$ 0.011 & 0.239 $\pm$ 0.007 & 0.040 $\pm$ 0.006 & 0.234 $\pm$ 0.037\\
+ & TF-IDF + LogReg & 1,283 & 0.251 & 0.235 & 0.016 & 0.258\\
+\midrule
+\multirow{2}{*}{Changed only} & RoBERTa & 1,005 & 0.277 $\pm$ 0.008 & 0.230 $\pm$ 0.004 & 0.047 $\pm$ 0.010 & 0.298 $\pm$ 0.047\\
+ & TF-IDF + LogReg & 1,005 & 0.245 & 0.227 & 0.018 & 0.329\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings.} Masking costs RoBERTa 0.040 macro-F1, more than twice the drop
+for TF-IDF (0.016), and the loss is concentrated in \emph{pants-fire} (per-class F1
+$-0.104$) and \emph{barely-true} ($-0.096$); the other classes change by at most
+0.020. This agrees with the probes: the classes most associated with particular names
+are the ones that suffer when names disappear. Representative errors are statements
+that RoBERTa got right only while a name was present, such as ``[GPE] [NORP] just
+voted to impose [LAW] law on women'' (\emph{pants-fire}, predicted \emph{false} after
+masking). TF-IDF flips more predictions than RoBERTa but loses less macro-F1,
+consistent with its general instability under edits (Section~\ref{sec:probes}).
+
+\paragraph{Audit and caveats.} We audited a fixed random sample of 50 test
+statements (NumPy seed 0): 39 had no problem, 3 had a missed entity (e.g.\
+``Obamacare'', ``Great Society''), 4 masked a word that names nothing (e.g.\
+``beholden'', the ``AAA'' bond rating) and 5 had a wrong type or span.
+\todo{A team member must confirm this audit: the first pass was done with an AI assistant.}
+Masking also removes real content, placeholders never occur in training text, and
+TF-IDF reads \texttt{[PERSON]} as the word ``person''. We did not run a control that
+masks random words, so we cannot separate the loss of entity information from damage
+to the text.
+
+% =====================================================================
+\section{System and Reproducibility}\label{sec:system}
+% OWNER: Omarfahdi (service, Docker, CI); Krish (bundle paragraph)
+\paragraph{Repository and workflow.} The code is a single Python package with one
+owner per module: data loading and split audit, classical baselines, transformer
+training and inference, serving adapter, probes, evaluation, robustness and the API.
+The test suite (74 tests at the time of writing) runs on CPU without downloading
+weights, using tiny locally built models.
+
+\paragraph{Model bundles.} Each RoBERTa checkpoint is shipped as a bundle
+(Section~\ref{sec:methods}) that records the commit it was trained from. The three
+bundles are distributed as release files of the project repository, with SHA-256
+checksums, and are never committed to version control.
+
+\paragraph{Inference service.} A FastAPI service exposes \texttt{GET /health} and
+\texttt{POST /predict}. The request accepts only a \texttt{statement} field; extra
+fields such as \texttt{speaker} are rejected rather than silently ignored, so a
+client cannot believe that metadata is being used by a text-only model. Every
+response includes the predicted label, all six probabilities, the model version
+(\texttt{roberta-base-text-only@d9114514416f} for the primary model) and a
+disclaimer that the output reproduces historical PolitiFact ratings. A misconfigured
+model path fails at start-up; no configured model returns HTTP 503.
+
+\paragraph{Packaging and CI.} The service runs in a CPU-only Docker image as a
+non-root user with a health check and no access to the Hugging Face Hub; weights are
+mounted at run time. Continuous integration runs linting and the full test suite, then
+builds the image and smoke-tests the container. The real seed-42 model was served in
+the container and returned valid predictions in about 4 seconds from start-up.
+
+\todo{Omarfahdi: add the v1.0.0 tag/commit once released, and optionally a small figure of the request flow (client -> FastAPI -> serving adapter -> bundle).}
+
+% =====================================================================
+\section{Deviations from the Proposal}\label{sec:deviations}
+% OWNER: Krish (draft) -- every member checks their own row.
+We narrowed the proposal to fit a two-week schedule and to keep each comparison
+clean. Table~\ref{tab:deviations} lists every planned item and what happened to it.
+
+\begin{table}[H]
+\centering
+\caption{Proposal items and their status.}
+\label{tab:deviations}
+\small
+\begin{tabular}{p{0.33\linewidth}p{0.18\linewidth}p{0.4\linewidth}}
+\toprule
+Proposal item & Status & Reason / replacement\\
+\midrule
+TF-IDF + LogReg / linear SVM & Done & Naive Bayes dropped; two linear models were enough.\\
+CNN and BiLSTM (GloVe) & Not done & Superseded by RoBERTa; the \liar{} CNN accuracy (27\%) is used as a reference only.\\
+RoBERTa-base, multiple seeds & Done & Three seeds.\\
+BERT-base & Not done & One transformer kept the comparison focused.\\
+Text + metadata hybrid models & Not done & Kept the transformer text-only to separate text and metadata signal.\\
+Metadata-only model & Done & Plus a credit-count leakage diagnostic.\\
+Binary task & Not done & Six-way task only.\\
+Speaker / entity masking & Partly done & Entity masking only; the speaker is never in the text input.\\
+Speaker-disjoint split & Done & 10-fold cross-validation with a random-fold control; plus a seen/unseen split of official test.\\
+Subject-disjoint split & Not done & Out of time.\\
+Integrated gradients / LIME & Not done & Replaced by controlled lexical probes.\\
+Label-reversing edits (``never'' $\rightarrow$ ``rarely'') & Not done & Only label-preserving probes and a control.\\
+MAE, adjacent accuracy & Partly done & Adjacent-error share reported; MAE not computed.\\
+Paired bootstrap test & Not done & Seed and fold standard deviations reported instead.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussion}
+% OWNER: Ishaan (lead), all review. Draft below reflects current evidence;
+% revise after the speaker-disjoint and masking results.
+\paragraph{Answer to the research question.} On \liar{}, much of what any model can
+learn is not about the claim. A model that never reads the statement matches a
+bag-of-words model over it, and leaking speaker history adds 13 macro-F1 points.
+Text-only RoBERTa does better than both, but it is also measurably sensitive to a
+single name: replacing ``Obama'' changes more than a quarter of its predictions and
+systematically raises their predicted truthfulness. Yet RoBERTa is not a pure
+keyword model: it ignores party-name swaps and is stable under a meaning-preserving
+edit, where TF-IDF is not. Our evidence therefore supports a mixed answer: the
+transformer uses the language more than the keyword baseline, but it has also
+absorbed entity associations that a fact-checker would not use. Masking every named
+entity confirms this at scale: RoBERTa loses 0.040 macro-F1, mostly on the
+\emph{pants-fire} and \emph{barely-true} classes. Speaker identity matters most for
+the metadata model, which loses 0.029 when speakers are held out.
+\todo{Krish: one sentence on RoBERTa speaker-disjoint when the GPU run finishes.}
+
+\paragraph{What the results do not establish.} Flip rates show sensitivity, not
+reliance; name swaps can change meaning. The gap between RoBERTa and TF-IDF is not
+yet tested for significance. All conclusions are specific to \liar{}: short,
+English, U.S.\ political statements from 2007--2016 with editorial labels.
+
+% =====================================================================
+\section{Limitations and Ethical Considerations}
+% OWNER: Omarfahdi (ethics/deployment), Ishaan (evaluation limits)
+\begin{itemize}
+  \item \textbf{Labels are not truth.} \liar{} labels are historical PolitiFact
+        ratings. A model that reproduces them is not a fact-checker; it retrieves no
+        evidence and cannot verify new claims.
+  \item \textbf{Bias.} The probes show that the models associate specific people with
+        lower ratings. Deployed as a credibility score, such a model could penalise
+        statements about, or by, particular people or groups.
+  \item \textbf{Scope.} Small, short, English, U.S.-political and time-bounded data.
+        High in-distribution scores would not show real-world misinformation
+        detection.
+  \item \textbf{Statistics.} Three seeds; single deterministic runs for the linear
+        models; no confidence intervals on the probes.
+  \item \textbf{Intended use.} Research and teaching only. The service labels every
+        output as a reproduction of historical ratings and is not intended for
+        moderation, enforcement or any decision about people.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+% OWNER: Krish (draft), revise last
+We built a reproducible benchmark and shortcut audit for six-way \liar{}
+classification. Text-only RoBERTa reaches 0.279 test macro-F1, ahead of TF-IDF
+(0.251) and a metadata-only model (0.248), while a leaking credit-history feature
+inflates the metadata score to 0.380. Lexical probes show that both text models shift
+toward ``truer'' when a single politician's name is changed, while RoBERTa, unlike
+TF-IDF, is stable under party swaps and a control edit.
+Masking all named entities lowers RoBERTa to 0.239, with the losses concentrated in
+the classes most tied to particular names, and the metadata model is the one that
+suffers most when speakers are held out.
+\todo{Krish: RoBERTa speaker-disjoint sentence.}
+Future work should add label-reversing edits, attribution methods, a subject-disjoint
+split and claim-evidence datasets in which truth can be judged from content.
+
+% =====================================================================
+\section*{Team Contributions}
+% Each member confirms their own row.
+\begin{itemize}
+  \item \textbf{Anushka Nimbekar:} data acquisition and integrity audit, label
+        mapping, credit-count leakage analysis, classical and metadata baselines,
+        data dictionary.
+  \item \textbf{Krish Bansal:} RoBERTa training, inference and model bundles (three
+        seeds), serving adapter, lexical probes, training documentation and model card.
+  \item \textbf{Ishaan Gadkari:} evaluation module, speaker-disjoint stress test,
+        named-entity masking, results tables and figures, report assembly.
+  \item \textbf{Omarfahdi Abed:} FastAPI service, Docker image, continuous
+        integration, deployment documentation and release.
+\end{itemize}
+
+\section*{Code and Data Availability}
+Code, configurations and documentation: the project repository
+\todo{add URL or ``available on request''}. Data: \liar{} v1.0 from the author
+release \citep{wang2017liar}. Model bundles: release files of the repository, with
+SHA-256 checksums.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% =====================================================================
+\appendix
+\section{Reproduction Commands}
+% OWNER: each member checks their own line.
+\small
+\begin{verbatim}
+# Data audit and classical baselines (Anushka)            ~5.5 min CPU
+python -m liar_shortcut_audit.data --data-dir data/raw
+python -m liar_shortcut_audit.baselines --config configs/baseline_default.yaml
+
+# RoBERTa (Krish), per seed                                ~3.3 min GPU
+python -m liar_shortcut_audit.train_transformer --config configs/roberta_base.yaml \
+    --data-dir data/raw --output-dir artifacts/roberta_s42 --seed 42
+python -m liar_shortcut_audit.inference --bundle artifacts/roberta_s42 \
+    --data-dir data/raw --split test --allow-test \
+    --out artifacts/predictions/roberta_s42_test.jsonl
+
+# Lexical probes (Krish)
+python -m liar_shortcut_audit.probes --data-dir data/raw --split test --allow-test \
+    --bundles artifacts/roberta_s42 artifacts/roberta_s43 artifacts/roberta_s44 \
+    --out-dir artifacts/probes
+
+# Service (Omarfahdi)
+LIAR_MODEL_BUNDLE=artifacts/roberta_s42 make api
+make docker-build && make docker-run BUNDLE=$PWD/artifacts/roberta_s42
+
+# Evaluation and robustness (Ishaan)
+python -m liar_shortcut_audit.evaluation --predictions artifacts/baselines \
+    artifacts/predictions --data-dir data/raw --out-dir artifacts/evaluation
+python -m liar_shortcut_audit.robustness mask --data-dir data/raw --allow-test \
+    --bundles artifacts/roberta_s42 artifacts/roberta_s43 artifacts/roberta_s44 \
+    --out-dir artifacts/robustness/masking
+python -m liar_shortcut_audit.robustness speaker --data-dir data/raw \
+    --out-dir artifacts/robustness/speaker_disjoint
+python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw \
+    --split-seed 42 --scheme speaker-disjoint \
+    --out-dir artifacts/robustness/speaker_disjoint     # and --scheme pooled-random
+python -m liar_shortcut_audit.robustness seen-unseen --data-dir data/raw \
+    --predictions artifacts/baselines artifacts/predictions \
+    --out-dir artifacts/robustness/seen_unseen
+\end{verbatim}
+\normalsize
+
+\section{Environment}
+RoBERTa training: Windows 11, Python 3.11, PyTorch 2.14.1 (CUDA 12.6),
+Transformers 5.23.0, scikit-learn 1.9.1, NumPy 2.4.6, NVIDIA RTX 4070 Laptop GPU
+(8\,GB). Service verification: macOS arm64, Python 3.12, PyTorch 2.15.0 (CPU),
+Transformers 5.24.1, FastAPI 0.165.0.
+\todo{Anushka / Ishaan: add your environments if they differ.}
+
+\end{document}
