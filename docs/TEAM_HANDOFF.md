@@ -595,7 +595,6 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
   | Omarfahdi | Abstract, 1 Introduction, 7 System, 8 Deviations, 9 Discussion, 10 Limitations and ethics, 11 Conclusion, Contributions and availability | 3.5 pages |
   | Krish | 4.3 RoBERTa, 6.2 Lexical probes, **plus integration** | 2.8 pages + integration |
 
-- Why Krish's section share is smaller: Krish wrote the full first draft, and keeps the integration work. That means maintaining the file, merging everyone's edits, keeping Overleaf and `report/` on `main` in sync, the final compile and page check, and running the GPU jobs (the RoBERTa speaker-disjoint runs are in progress now). If anyone would rather swap the integration role for more sections, say so here.
 - Changes from my earlier entry: Related Work moves from Ishaan to Anushka. Abstract, Introduction, Deviations and Conclusion move from Krish to Omarfahdi (drafts kept). Discussion moves from Ishaan to Omarfahdi, with Ishaan checking the robustness claims. Results is split into 5.1 (Anushka) and 5.2 (Ishaan).
 - Open `\todo{}` items by owner:
   - Krish: RoBERTa speaker-disjoint numbers (4 boxes, GPU runs in progress).
