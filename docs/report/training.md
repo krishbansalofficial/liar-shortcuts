@@ -53,7 +53,7 @@ Seed 42 test confusion matrix (rows are gold labels, columns are predictions, bo
  [ 2, 37, 13, 52, 87, 58],
  [ 2, 30,  5, 29, 78, 67]]
 ```
-Most errors land on neighbouring labels; pants-fire is the hardest class (recall 0.15).
+Fewer than half of the errors land on a neighbouring label: 429 of 905 (47%). The rest are two or more steps away, so the model has not learned the ordinal structure well. Pants-fire is the hardest class (recall 0.15).
 
 Artifacts (not committed):
 - `artifacts/roberta_s{42,43,44}/`: the model bundles.

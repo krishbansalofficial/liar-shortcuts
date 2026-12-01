@@ -25,7 +25,7 @@ Official LIAR v1.0 split. Test was evaluated once, after each model was selected
 - **Primary model (seed 42):** test macro-F1 **0.283**, accuracy 0.295.
 - **Over 3 seeds (42, 43, 44):** test macro-F1 0.279 +/- 0.011, validation macro-F1 0.272 +/- 0.009.
 - **Baselines (test macro-F1):** TF-IDF + LogReg 0.251; metadata-only 0.248; metadata + credit counts 0.380, which is a leakage diagnostic, not a fair comparator.
-- **Weakest class:** pants-fire (test F1 0.212, recall 0.15). Most errors go to neighbouring labels.
+- **Weakest class:** pants-fire (test F1 0.212, recall 0.15). Only 47% of seed-42 test errors (429 of 905) go to a neighbouring label.
 - **Lexical probes (official test, 3 seeds):** removing or replacing "Obama" flips 26-29% of predictions toward "truer". Swapping party names flips 5%, the same as the surface-form control. See `docs/report/lexical_probes.md`.
 - **Not yet reported:** speaker-disjoint and entity-masking results (Ishaan).
 - Details: `docs/report/training.md`. Report official test separately from speaker-disjoint and perturbation results. Macro-F1 is primary.

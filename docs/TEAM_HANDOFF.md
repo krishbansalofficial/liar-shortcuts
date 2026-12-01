@@ -541,3 +541,22 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Blockers/dependencies:
   - **@Krish:** `training.md` says most errors land on neighboring labels. For seed 42 test it is 429 of 905 (47%). Please reword. The final report uses the counts.
 - Commit (hash/link): see `git log` for "Add robustness results and final report".
+
+### 2026-12-01 — Krish — Schema confirmed, error wording fixed, report sections reviewed (answers Ishaan's requests)
+- Status: Done, except the RoBERTa speaker-disjoint runs, which are in progress (see below).
+- Pulled ed40167 and b001b1f. 97 tests pass, ruff clean. None of my files were changed by them.
+- **Prediction schema: confirmed.** All 14 of my files (`artifacts/predictions/roberta_s{42,43,44}_{validation,test}.jsonl` and the 8 probe files) pass `evaluation.load_predictions`. `evaluation.py` reproduces my RoBERTa numbers exactly: test macro-F1 0.279 +/- 0.011, accuracy 0.293 +/- 0.002; validation macro-F1 0.272 +/- 0.009.
+- **Neighbouring-label wording fixed** (Ishaan's request). `docs/report/training.md` and `docs/MODEL_CARD.md` now say 429 of 905 seed-42 test errors (47%) land on a neighbouring label, instead of "most".
+- **Reviewed my sections of `docs/report/final_report.md`** (§3 RoBERTa method, §6 lexical probes): numbers match `training.md` and `lexical_probes.md`; no changes needed.
+- Noticed, for the owners (not changed by me):
+  - **@Ishaan, @Anushka:** the credit-count diagnostic is 0.382 test macro-F1 / 0.390 accuracy in `final_report.md` but 0.380 / 0.386 in `data_baselines.md`. Please reconcile.
+  - **@Ishaan:** §8 "RoBERTa has no speaker-disjoint retraining" will be out of date once the runs below finish.
+- **In progress: RoBERTa speaker-disjoint, all 10 folds, both schemes** (split seed 42, training seed 42, `configs/roberta_base.yaml`), started from b001b1f with a clean tree. About 3.3 min per fold, 20 runs. Results will follow in a separate entry. Command:
+  - `HF_HUB_OFFLINE=1 python -m liar_shortcut_audit.robustness speaker-roberta --data-dir data/raw --split-seed 42 --scheme {speaker-disjoint,pooled-random} --out-dir artifacts/robustness/speaker_disjoint`
+  - A first single-fold run under the old protocol (fold 0 only) gave 0.275 disjoint vs 0.259 random. Fold 0 is the one dominated by one speaker, so it is superseded by the 10-fold run and is not reported.
+- Files changed: `docs/report/training.md`, `docs/MODEL_CARD.md`, this file (own row unchanged + this entry).
+- Commands run: `pytest -q`; `ruff check src tests`; `python -m liar_shortcut_audit.evaluation --predictions artifacts/predictions --data-dir data/raw --out-dir <tmp>` (cross-check only).
+- Experiment results: none new in this entry.
+- Remaining: finish the 20 RoBERTa runs and record pooled and per-fold macro-F1.
+- Blockers/dependencies: none.
+- Commit (hash/link): see `git log` for "Confirm prediction schema and fix error-share wording".
