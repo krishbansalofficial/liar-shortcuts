@@ -167,7 +167,7 @@ Use **Not started / In progress / Blocked / In review / Done**. A task is not Do
 | Anushka | Data loader, schema, labels, split audit | Done (3fac894) | LIAR v1.0 fetched and SHA-256 verified; `labels.py` frozen; `data.py` loader + audit; 42 tests pass, ruff clean; `docs/DATA_DICTIONARY.md`, INTERFACES sections | Review the prediction schema once Ishaan freezes it | None |
 | Anushka | TF-IDF and metadata baselines | In review | 5 baselines run (seed 42). Test macro-F1: TF-IDF LogReg 0.251, metadata-only 0.248, metadata + credit (leakage diagnostic) 0.380. Predictions in `artifacts/baselines/`. | Reproduced from 3fac894 (byte-identical predictions). Next: hand predictions to Ishaan; class-level error review | Prediction schema approval (Ishaan); PyYAML dependency (Omarfahdi) |
 | Krish | RoBERTa training, inference, serving adapter, lexical probes | Done (4a8d5af, d911451 + fix commit) | 3 seeds re-run from clean commit d911451: predictions byte-identical; test macro-F1 0.279 +/- 0.011 (seed 42: 0.283); `serving.py`; lexical probes; RoBERTa speaker-disjoint 10-fold runs (2026-12-01): 0.273 disjoint vs 0.276 random pooled macro-F1; 97 tests pass, ruff clean | Support Ishaan/Omarfahdi with bundle questions | None |
-| Ishaan | Metrics and robustness suite | In review | Metrics, entity masking, speaker-disjoint 10-fold and seen/unseen runs complete; plots, `docs/report/results.md` and `docs/report/final_report.md` drafted; 97 tests pass, ruff clean | Human check of the masking audit; owners review their report sections | RoBERTa speaker-disjoint retraining needs a GPU (not run) |
+| Ishaan | Metrics and robustness suite | Done (36f12e4) | Metrics, entity masking, speaker-disjoint 10-fold and seen/unseen runs complete; plots, `docs/report/results.md` and `docs/report/final_report.md` drafted; 97 tests pass, ruff clean | None | None |
 | Omarfahdi | FastAPI, Docker, CI, release | In review (tasks 1–3 done; task 4 docs done, tag pending) | `api.py` `/health` + `/predict` on `serving.py`; 17 API tests, 74 total pass, ruff clean; Docker image builds and passes mock / tiny-bundle / no-model smoke tests; CI green on GitHub (run 46328750882: test + docker jobs pass); real `roberta_s42` served in Docker (2026-11-30); `pyyaml>=6` added; `docs/DEPLOYMENT.md`, README, release checklist | Run release checklist and tag v1.0.0 on Dec 1, once every row is Done | Other workstreams finishing (release tag only) |
 
 **Important:** The statuses above are kickoff defaults, not claims that work has been attempted. Owners must replace them with verified progress.
@@ -688,3 +688,13 @@ Do not overwrite another person's progress entry. Append your own dated entry. I
 - Remaining: v1.0.0 tag and the commit hash in §7, once every row is Done and the report is final.
 - Blockers/dependencies: the other rows reaching Done; the report format/length decision (Krish).
 - Commit (hash/link): see `git log` for "Finish Omarfahdi's report sections".
+
+### 2026-12-02 - Ishaan - Report sections finished
+- Status: Done.
+- What: We checked the 50-statement masking audit by hand and corrected the first pass. The corrected counts (10 of 50 statements with a problem) are in section 6.4. I tightened the claims in sections 6.3 and 6.4 and rewrote the wording in sections 4.1, 4.4, 5.2, 6.3 and 6.4.
+- Files changed: `report/final_report.tex` (my sections only), this file.
+- Commands run: `pdflatex` and `bibtex` on the report (compiles, 19 pages).
+- Experiment results: not run.
+- Remaining: none.
+- Blockers/dependencies: none.
+- Commit (hash/link): c3370c8, 7095e46, 36f12e4.
