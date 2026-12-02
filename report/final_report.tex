@@ -860,10 +860,14 @@ masking). TF-IDF flips more predictions than RoBERTa but loses less macro-F1,
 consistent with its general instability under edits (Section~\ref{sec:probes}).
 
 \paragraph{Audit and caveats.} We audited a fixed random sample of 50 test
-statements (NumPy seed 0): 39 had no problem, 3 had a missed entity (e.g.\
-``Obamacare'', ``Great Society''), 4 masked a word that names nothing (e.g.\
-``beholden'', the ``AAA'' bond rating) and 5 had a wrong type or span.
-\todo{A team member must confirm this audit: the first pass was done with an AI assistant.}
+statements (NumPy seed 0). An AI assistant made the first pass and we corrected it.
+Forty statements had no problem and 10 had at least one: 3 missed
+an entity (``Obamacare'', ``Great Society'', ``Ener1''), 4 masked a word that names
+nothing (``Children'', ``beholden'', ``Band-Aids'', the ``AAA'' bond rating) and 4
+had a wrong type or span (``Medicare Advantage'', ``Solyndra'', the Brent Spence
+Bridge and the Democratic National Convention). Two statements tag a government
+program, ``Medicaid'' and ``Social Security'', as an organization. We left those
+as they are and did not count them as errors.
 Masking also removes real content, placeholders never occur in training text, and
 TF-IDF reads \texttt{[PERSON]} as the word ``person''. We did not run a control that
 masks random words, so we cannot separate the loss of entity information from damage
