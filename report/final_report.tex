@@ -221,13 +221,13 @@ true & Hillary Clinton in 2005 co-sponsored legislation that would jail flag bur
 
 \subsection{Protocol}
 % OWNER: Ishaan (protocol) -- current text matches docs/EXPERIMENT_PROTOCOL.md
-All models are trained on train only. Hyperparameters and checkpoints are selected
-by validation macro-F1, and the official test split is evaluated once per frozen
-model. No threshold, checkpoint or probe setting is chosen using test labels. Every
-model writes predictions in one shared schema (example ID, gold label, predicted
-label, the six probabilities in canonical order, model name, split and seed), so all
-metrics in this report are computed from saved prediction files rather than inside
-training code.
+We train every model on the training split only. Validation macro-F1 picks the
+hyperparameters and checkpoints, and we evaluate the official test split once per
+frozen model. No threshold, checkpoint or probe setting uses test labels. Every
+model writes its predictions in one shared format (example ID, gold label,
+predicted label, the six probabilities in canonical order, model name, split and
+seed), so we compute all metrics in this report from saved prediction files and
+never inside training code.
 
 \subsection{Classical baselines}
 % OWNER: Anushka
@@ -328,19 +328,19 @@ on its own folds.
 
 \subsection{Evaluation metrics}
 % OWNER: Ishaan
-We report accuracy and macro-averaged precision, recall and F1, with macro-F1 as the
-primary metric because \emph{pants-fire} has about half as many examples as the other
-classes:
+We report accuracy and macro-averaged precision, recall and F1. Macro-F1 is the
+primary metric because \emph{pants-fire} has about half as many examples as the
+other classes. It is defined by
 \begin{equation}
 F1_c = \frac{2P_cR_c}{P_c+R_c},\qquad \text{Macro-}F1 = \frac{1}{K}\sum_{c=1}^{K} F1_c,
 \end{equation}
 where $P_c$ and $R_c$ are the precision and recall of class $c$ and $K=6$. We also
-report per-class F1 and confusion matrices. Because the labels are ordered, we report
-the share of errors that land on an adjacent label. All metrics come from one module
-that validates every prediction file against the shared schema before scoring it;
-macro averages cover all six labels, a class that is never predicted scores 0, and
-seed results are the mean and sample standard deviation. We did not compute the
-mean absolute error or run the paired bootstrap test planned in the proposal
+report per-class F1 and confusion matrices. Because the labels are ordered, we
+report the share of errors that land on an adjacent label. One module scores every
+prediction file and validates it against the shared format first. Macro averages
+cover all six labels, a class that the model never predicts scores 0, and we
+report seed results as the mean and sample standard deviation. We did not compute
+the mean absolute error or run the paired bootstrap test that the proposal planned
 (Section~\ref{sec:deviations}).
 
 % =====================================================================
@@ -436,16 +436,15 @@ adjacent classes. The original \liar{} text-only CNN reached about 27\% accuracy
 
 \subsection{Errors and seed variance}
 % OWNER: Ishaan
-\paragraph{Where the errors are.} Table~\ref{tab:perclass} gives per-class F1 and
-Table~\ref{tab:confusion} the confusion matrix of the primary RoBERTa model.
-\emph{Pants-fire} is RoBERTa's hardest class (seed 42: F1 0.212, recall 0.15): it is
-the smallest class and the model often moves those statements to \emph{false}. The
-metadata-only model does best on \emph{pants-fire} (F1 0.275), consistent with
-source types such as chain emails being informative for that label. Of RoBERTa's 905
-seed-42 test errors, 429 (47\%) land on an adjacent label (52\% and 50\% for seeds
-43 and 44), compared with 44\% for TF-IDF (422 of 961) and 45\% for metadata-only
-(427 of 956). Neither model has learned the ordinal structure well; confusions between
-distant labels such as \emph{false} and \emph{true} remain common.
+\paragraph{Where the errors are.} Table~\ref{tab:perclass} gives per-class F1, and
+Table~\ref{tab:confusion} gives the confusion matrix of the primary RoBERTa model.
+\emph{Pants-fire} is RoBERTa's hardest class (seed 42 F1 0.212, recall 0.15). It is
+the smallest class, and the model often moves those statements to \emph{false}.
+The metadata-only model does best on \emph{pants-fire} (F1 0.275). Of RoBERTa's 905
+seed-42 test errors, 429 (47\%) land on an adjacent label, against 52\% and 50\%
+for seeds 43 and 44, 44\% for TF-IDF (422 of 961) and 45\% for metadata-only (427
+of 956). None of the models has learned the ordinal structure well, and confusions
+between distant labels such as \emph{false} and \emph{true} remain common.
 
 \begin{table}[H]
 \centering
@@ -804,19 +803,22 @@ Metadata + credit$^\dagger$ & 0.416 & 0.192\\
 \end{table}
 
 \paragraph{Findings.} The metadata-only model loses the most when speakers are held
-out (0.029 pooled macro-F1), which fits with part of its score coming from speaker
-identity; it still far exceeds the majority class using party, job, state, subject
-and venue. The TF-IDF gap (0.011) is about one fold standard deviation, so it is weak
-evidence. On the official split, the leaking credit-count model collapses from 0.416
-to 0.192 on unseen speakers, which supports our reading that its high score comes
-from speaker-level label totals. RoBERTa's seen/unseen gap is smaller than TF-IDF's,
-but its seeds disagree in size and in which speaker group scores higher, and the unseen group is small.
-Retrained on the same folds, RoBERTa loses only 0.004 pooled macro-F1 when speakers
-are held out (0.276 random vs.\ 0.273 disjoint), well inside its fold standard
-deviation of 0.014--0.015 and smaller than the gap for either classical model. The
-text-only transformer therefore shows no measurable dependence on seeing a speaker
-in training, even though it reacts to names written in the statement
-(Sections~\ref{sec:probes} and~\ref{sec:masking}): we ran one split seed and no significance test, so we cannot say whether its entity sensitivity extends to speaker identity.
+out (0.029 pooled macro-F1), so part of its score probably comes from speaker
+identity. It still beats the majority class by a wide margin using party, job,
+state, subject and venue. The TF-IDF gap (0.011) is about one fold standard
+deviation, which makes it weak evidence. On the official split, the leaking
+credit-count model drops from 0.416 to 0.192 on unseen speakers, which fits our
+reading that its high score comes from speaker-level label totals. RoBERTa's seen
+and unseen scores differ less than TF-IDF's, but its three seeds disagree on the
+size of the gap and on which group scores higher, and the unseen group has only
+200 statements. Retrained on the same folds, RoBERTa loses only 0.004 pooled
+macro-F1 when speakers are held out (0.276 random, 0.273 disjoint). That sits well
+inside its fold standard deviation of 0.014 to 0.015 and below the gap for either
+classical model, so we see no measurable dependence on having seen the speaker in
+training. RoBERTa does react to names in the statement
+(Sections~\ref{sec:probes} and~\ref{sec:masking}). We ran one split seed and no
+significance test, so we cannot say whether that sensitivity extends to speaker
+identity.
 
 \subsection{Named-entity masking}\label{sec:masking}
 % OWNER: Ishaan
@@ -848,14 +850,15 @@ Rows & Model & $n$ & Macro-F1 orig. & Macro-F1 masked & $\Delta_{\mathrm{mask}}$
 \end{tabular}
 \end{table}
 
-\paragraph{Findings.} Masking costs RoBERTa 0.040 macro-F1, more than twice the drop
-for TF-IDF (0.016), and the loss is concentrated in \emph{pants-fire} (per-class F1
-$-0.104$) and \emph{barely-true} ($-0.096$); the other classes change by at most
-0.020. This agrees with the probes, which also show that RoBERTa reacts to names. Representative errors are statements
-that RoBERTa got right only while a name was present, such as ``[GPE] [NORP] just
-voted to impose [LAW] law on women'' (\emph{pants-fire}, predicted \emph{false} after
-masking). TF-IDF flips more predictions than RoBERTa but loses less macro-F1,
-consistent with its general instability under edits (Section~\ref{sec:probes}).
+\paragraph{Findings.} Masking costs RoBERTa 0.040 macro-F1, more than twice the 0.016
+that TF-IDF loses. Most of the loss falls on \emph{pants-fire} (per-class F1
+$-0.104$) and \emph{barely-true} ($-0.096$), and no other class changes by more than
+0.020. The probes also show that RoBERTa reacts to names. Representative errors are
+statements that RoBERTa got right only while a name was present, such as
+``[GPE] [NORP] just voted to impose [LAW] law on women'' (\emph{pants-fire},
+predicted \emph{false} after masking). TF-IDF flips more predictions than RoBERTa
+but loses less macro-F1, which matches its general instability under edits
+(Section~\ref{sec:probes}).
 
 \paragraph{Audit and caveats.} We audited a fixed random sample of 50 test
 statements (NumPy seed 0). An AI assistant made the first pass and we corrected it.
@@ -866,8 +869,8 @@ had a wrong type or span (``Medicare Advantage'', ``Solyndra'', the Brent Spence
 Bridge and the Democratic National Convention). Two statements tag a government
 program, ``Medicaid'' and ``Social Security'', as an organization. We left those
 as they are and did not count them as errors.
-Masking also removes real content, placeholders never occur in training text, and
-TF-IDF reads \texttt{[PERSON]} as the word ``person''. We did not run a control that
+Masking also removes real content. The placeholders never occur in training text,
+and TF-IDF reads \texttt{[PERSON]} as the word ``person''. We did not run a control that
 masks random words, so we cannot separate the loss of entity information from damage
 to the text.
 
