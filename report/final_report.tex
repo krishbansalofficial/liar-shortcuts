@@ -742,7 +742,7 @@ scheme. We report macro-F1 over all pooled test predictions and the mean and
 standard deviation over folds. RoBERTa is retrained per fold with the unchanged
 training code and configuration (Table~\ref{tab:hparams}, training seed 42).
 
-Folds have 1,281--1,289 statements and 309--341 speakers each, but one speaker
+Speaker-disjoint folds have 1,281--1,289 statements and 309--341 speakers each, but one speaker
 (\texttt{barack-obama}, 616 statements) makes up 48\% of fold~0; a single fold is
 therefore not representative, which is why we cross-validate over all ten. Because
 official test statements enter training here, these scores are a stress test and
@@ -810,14 +810,13 @@ and venue. The TF-IDF gap (0.011) is about one fold standard deviation, so it is
 evidence. On the official split, the leaking credit-count model collapses from 0.416
 to 0.192 on unseen speakers, which supports our reading that its high score comes
 from speaker-level label totals. RoBERTa's seen/unseen gap is smaller than TF-IDF's,
-but its seeds disagree in size and the unseen group is small.
+but its seeds disagree in size and in which speaker group scores higher, and the unseen group is small.
 Retrained on the same folds, RoBERTa loses only 0.004 pooled macro-F1 when speakers
 are held out (0.276 random vs.\ 0.273 disjoint), well inside its fold standard
 deviation of 0.014--0.015 and smaller than the gap for either classical model. The
 text-only transformer therefore shows no measurable dependence on seeing a speaker
 in training, even though it reacts to names written in the statement
-(Sections~\ref{sec:probes} and~\ref{sec:masking}): its entity sensitivity is about
-\emph{who is mentioned}, not \emph{who is speaking}.
+(Sections~\ref{sec:probes} and~\ref{sec:masking}): we ran one split seed and no significance test, so we cannot say whether its entity sensitivity extends to speaker identity.
 
 \subsection{Named-entity masking}\label{sec:masking}
 % OWNER: Ishaan
@@ -852,8 +851,7 @@ Rows & Model & $n$ & Macro-F1 orig. & Macro-F1 masked & $\Delta_{\mathrm{mask}}$
 \paragraph{Findings.} Masking costs RoBERTa 0.040 macro-F1, more than twice the drop
 for TF-IDF (0.016), and the loss is concentrated in \emph{pants-fire} (per-class F1
 $-0.104$) and \emph{barely-true} ($-0.096$); the other classes change by at most
-0.020. This agrees with the probes: the classes most associated with particular names
-are the ones that suffer when names disappear. Representative errors are statements
+0.020. This agrees with the probes, which also show that RoBERTa reacts to names. Representative errors are statements
 that RoBERTa got right only while a name was present, such as ``[GPE] [NORP] just
 voted to impose [LAW] law on women'' (\emph{pants-fire}, predicted \emph{false} after
 masking). TF-IDF flips more predictions than RoBERTa but loses less macro-F1,
