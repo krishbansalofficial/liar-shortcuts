@@ -139,15 +139,15 @@ These were correct before masking and show the largest falls in gold-label proba
 
 ### Audit of 50 random test statements
 
-Claude (an AI assistant) reviewed the sample. A team member still needs to confirm these judgments.
+An AI assistant made the first pass on a fixed random sample (NumPy seed 0). The team then checked it by hand and corrected it; the counts below are the corrected ones.
 
 | Outcome | Statements |
 |---|---|
-| No problem found | 39 |
-| At least one problem | 11 |
+| No problem found | 40 |
+| At least one problem | 10 |
 | Missed an entity | 3 |
 | Masked a word that names nothing | 4 |
-| Wrong type or span | 5 |
+| Wrong type or span | 4 |
 
 One statement can fall in more than one problem row. Missed examples include "Obamacare" and "Great Society". False masks include "beholden" and the "AAA" bond rating.
 
@@ -195,7 +195,7 @@ Fold sizes stay close, but one speaker (barack-obama, 616 statements) makes up a
 
 ### Reading these results
 
-Metadata loses more than text when speakers are held out, which fits with part of its score coming from speaker identity. It still scores far above the majority class using party, job, state, subject and context. The TF-IDF gap is about one fold standard deviation, so treat it as weak evidence. We ran no significance test. We did not retrain RoBERTa on these folds.
+Metadata loses more than text when speakers are held out, which fits with part of its score coming from speaker identity. It still scores far above the majority class using party, job, state, subject and context. The TF-IDF gap is about one fold standard deviation, so treat it as weak evidence. We ran no significance test. RoBERTa was later retrained on the same folds (split seed 42, training seed 42): pooled macro-F1 is 0.276 on random folds and 0.273 on speaker-disjoint folds, a gap of 0.004 that is within fold noise.
 
 ## Seen and unseen speakers on the official test split
 

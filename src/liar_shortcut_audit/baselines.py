@@ -1,4 +1,4 @@
-"""Classical text and metadata baselines. Owner: Anushka.
+"""Classical text and metadata baselines.
 
 Models (``model_name`` in prediction artifacts):
 
@@ -184,7 +184,7 @@ def build_model(name: str, cfg: dict, *, C: float = 1.0, class_weight=None) -> P
 def compute_metrics(y_true: Iterable[int], y_pred: Iterable[int]) -> dict:
     """Basic six-class metrics for baseline logging.
 
-    Ishaan's evaluation.py is the authoritative metric implementation for the report;
+    evaluation.py is the authoritative metric implementation for the report;
     these numbers are for model selection and the baseline log.
     """
     y_true, y_pred = np.asarray(list(y_true)), np.asarray(list(y_pred))

@@ -1,4 +1,4 @@
-"""Model bundle loading, prediction, and prediction-artifact export. Owner: Krish.
+"""Model bundle loading, prediction, and prediction-artifact export.
 
 Bundle contract: docs/INTERFACES.md, "Model bundle". Serving code (serving.py) should
 only need `ModelBundle.load(path).predict(texts)`.

@@ -1,4 +1,4 @@
-"""Predictor adapter for the API. Owner: Krish (moved from Omarfahdi, 2026-11-27).
+"""Predictor adapter for the API.
 
 `api.py` depends only on the `Predictor` protocol below:
     predictor = load_predictor(os.environ["LIAR_MODEL_BUNDLE"])   # real model bundle

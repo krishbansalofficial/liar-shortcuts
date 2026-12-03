@@ -1,6 +1,6 @@
-"""Named-entity masking and speaker-disjoint stress tests. Owner: Ishaan.
+"""Named-entity masking and speaker-disjoint stress tests.
 
-Protocol: docs/ROBUSTNESS_PROTOCOL.md. Lexical probes live in probes.py (Krish).
+Protocol: docs/ROBUSTNESS_PROTOCOL.md. Lexical probes live in probes.py.
 
 Entity masking (models frozen; only the test text changes):
     python -m liar_shortcut_audit.robustness mask --data-dir data/raw --allow-test \
@@ -309,7 +309,7 @@ def run_speaker_stress(pool: pd.DataFrame, cfg: dict, out_dir: Path, seed: int =
 
 def train_roberta_on_split(pool: pd.DataFrame, scheme: str, split_seed: int, fold: int,
                            config: dict, data_dir: Path, out_dir: Path) -> dict:
-    """Run Krish's training loop unchanged, feeding it a custom split instead of the official one."""
+    """Run the train_transformer training loop unchanged, feeding it a custom split instead of the official one."""
     from . import train_transformer
     from .inference import ModelBundle, export_predictions
 

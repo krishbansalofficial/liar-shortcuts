@@ -1,4 +1,4 @@
-"""Authoritative metrics for saved prediction files. Owner: Ishaan.
+"""Authoritative metrics for saved prediction files.
 
 Reads JSONL files in the prediction-artifact schema (docs/INTERFACES.md), validates them,
 and reports accuracy, macro precision/recall/F1, per-class metrics and the six-class

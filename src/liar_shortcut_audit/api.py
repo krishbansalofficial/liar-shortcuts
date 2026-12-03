@@ -1,10 +1,10 @@
-"""FastAPI inference service. Owner: Omarfahdi.
+"""FastAPI inference service.
 
 Endpoints:
     GET  /health   -> service status and the loaded model version
     POST /predict  -> {"statement": str} -> six-class label, probabilities, model version, disclaimer
 
-The predictor comes from Krish's `serving.py` adapter. At startup it is chosen by environment:
+The predictor comes from the `serving.py` adapter. At startup it is chosen by environment:
     LIAR_USE_MOCK=1             -> MockPredictor (no weights; demos and CI smoke tests)
     LIAR_MODEL_BUNDLE=<dir>     -> load_predictor(<dir>) (a bundle from train_transformer.py)
     neither                     -> service starts, /health reports no model, /predict returns 503

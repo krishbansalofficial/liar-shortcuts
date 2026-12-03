@@ -1,0 +1,529 @@
+
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{float}
+\raggedbottom
+\usepackage{multirow}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{patterns}
+\newcommand{\liar}{\textsc{liar}}
+
+\begin{document}
+
+\title{Can AI Detect Misinformation Without Relying on Keywords?}
+
+
+\author{Anushka Nimbekar}
+\affiliation{%
+  \institution{Virginia Tech}
+  \city{Blacksburg}
+  \state{Virginia}
+  \country{USA}
+}
+
+\author{Krish Bansal}
+\affiliation{%
+  \institution{Virginia Tech}
+  \city{Blacksburg}
+  \state{Virginia}
+  \country{USA}
+}
+
+\author{Ishaan Gadkari}
+\affiliation{%
+  \institution{Virginia Tech}
+  \city{Blacksburg}
+  \state{Virginia}
+  \country{USA}
+}
+
+\author{Omarfahdi Abed}
+\affiliation{%
+  \institution{Virginia Tech}
+  \city{Blacksburg}
+  \state{Virginia}
+  \country{USA}
+}
+
+\renewcommand{\shortauthors}{Group Members}
+
+
+\maketitle
+
+% ------------------------------------------------
+\section{Project Idea}
+% ------------------------------------------------
+
+For our project, we applied Natural Language Processing (NLP) in order to detect misinformation in political statements. For our training and testing data, we used the LIAR dataset, which consisted of about 12,800 statements from PolitiFact and their corresponding truthfulness ratings. We compared several machine learning models including traditional NLP methods and more advanced models such as BERT. We wanted to see how well they could classify statements based on truthfulness.
+
+Our exploration also aimed to identify factors influencing the model's output. For instance, were we actually recognizing patterns within the human language or were we simply relying on specific keywords, particular political themes, and information about who made the statement? We tested several different approaches to explore how such models worked, and where they failed.
+
+% ------------------------------------------------
+\section{Motivation}
+% ------------------------------------------------
+
+The amount of information online was growing exponentially, especially through social media platforms, which could allow misinformation to spread very quickly. Therefore, the use of AI to help identify potentially misleading content online was a very time consuming task for humans to fact-check all of this information.
+
+This topic interested us because we wanted to see how well AI could distinguish between real and false information. Even if a model performed well on a certain dataset, it didn't necessarily have to make the right predictions for the right reasons. For example, the model could have learned to associate a particular person or topic with false statements instead of concentrating on the actual content.
+
+We wanted to explore these limitations in more detail and compare different approaches for NLP in order to investigate how they performed on statements that were different from the training data. 
+
+% ------------------------------------------------
+\section{Dataset}
+% ------------------------------------------------
+
+We used LIAR [7], which gave us a benchmark of 12,800 short political statements collected from PolitiFact.com between 2007 and 2016. Each statement had been labeled by a professional PolitiFact editor with one of six truthfulness ratings as follows: pants on fire, false, barely true, half true, mostly true, and true. We obtained the data from the original author release, which shipped as three tab-separated files with a fixed split of 10,269 training, 1,284 validation, and 1,283 test statements.
+
+Each record contains the following 14 fields: a statement ID, the label, the statement
+text, the subject(s), the speaker, the speaker's job title, the speaker's
+home state, party affiliation, five credit history counts (the number of
+the speaker's prior statements rated barely true, false, half true, mostly
+true, and pants on fire), and the context in which the statement was made, for instance if it was a political campaign or an interview.
+
+There are mainly 3 reasons why \textsc{liar} fits this project. Firstly, the labels come from
+human fact-checkers rather than heuristics or source-level labeling, so
+they are reliable. Secondly, the classes are reasonably balanced: pants on
+fire has 1,050 instances and the other five range from 2,063 to 2,638,
+so accuracy and macro F1 are both meaningful. Lastly, statements have an average of approximately 18 tokens, which makes the task hard for surface-level models and
+lets us compare text-only approaches against approaches that also use
+speaker metadata.
+
+% ------------------------------------------------
+\section{Examples from Dataset}
+% ------------------------------------------------
+
+Figure~\ref{fig:liar_examples} shows three statements from \textsc{liar},
+and Table~\ref{tab:liar_stats} summarizes the corpus. The statement text
+is the primary model input and the six-way truthfulness label is the
+prediction target. The speaker, party, subject, and context fields serve
+as optional metadata features. Since the counts already include the statement being classified, we
+remove its label from them first, as \cite{wang2017liar} recommends.
+We don't use the justification text in Figure~\ref{fig:liar_examples},
+since it isn't included in the released data.
+
+\par\vspace{20pt}\hrule\vspace{4pt}
+{\footnotesize\setlength{\parindent}{0pt}
+\textbf{Statement}: \textit{``The last quarter, it was just announced, our
+gross domestic product was below zero. Who ever heard of this? Its never
+below zero.''}\\
+\textbf{Speaker}: Donald Trump\\
+\textbf{Context}: presidential announcement speech\\
+\textbf{Label}: Pants on Fire\\
+\textbf{Justification}: According to Bureau of Economic Analysis and
+National Bureau of Economic Research, the growth in the gross domestic
+product has been below zero 42 times over 68 years. Thats a lot more than
+``never.'' We rate his claim Pants on Fire!
+
+\vspace{2pt}\hrule\vspace{4pt}
+
+\textbf{Statement}: \textit{``Newly Elected Republican Senators Sign Pledge
+to Eliminate Food Stamp Program in 2015.''}\\
+\textbf{Speaker}: Facebook posts\\
+\textbf{Context}: social media posting\\
+\textbf{Label}: Pants on Fire\\
+\textbf{Justification}: More than 115,000 social media users passed along a
+story headlined, ``Newly Elected Republican Senators Sign Pledge to Eliminate
+Food Stamp Program in 2015.'' But they failed to do due diligence and were
+snookered, since the story came from a publication that bills itself
+(quietly) as a ``satirical, parody website.'' We rate the claim Pants on Fire.
+
+\vspace{2pt}\hrule\vspace{4pt}
+
+\textbf{Statement}: \textit{``Under the health care law, everybody will have
+lower rates, better quality care and better access.''}\\
+\textbf{Speaker}: Nancy Pelosi\\
+\textbf{Context}: on 'Meet the Press'\\
+\textbf{Label}: False\\
+\textbf{Justification}: Even the study that Pelosi's staff cited as the
+source of that statement suggested that some people would pay more for
+health insurance. Analysis at the state level found the same thing. The
+general understanding of the word ``everybody'' is every person. The
+predictions dont back that up. We rule this statement False.
+\par}
+\vspace{4pt}\hrule\vspace{2pt}
+\captionof{figure}{Some random excerpts from the \textsc{liar} dataset. Reproduced from \cite{wang2017liar}.}
+\label{fig:liar_examples}
+\vspace{15pt}
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+Dataset Statistics & \\
+\midrule
+Training set size & 10,269 \\
+Validation set size & 1,284 \\
+Testing set size & 1,283 \\
+Avg. statement length (tokens) & 17.9 \\
+\midrule
+Top-3 Speaker Affiliations & \\
+\midrule
+Democrats & 4,150 \\
+Republicans & 5,687 \\
+None (e.g., FB posts) & 2,185 \\
+\bottomrule
+\end{tabular}
+\caption{The \textsc{liar} dataset statistics. Reproduced from \cite{wang2017liar}.}
+\label{tab:liar_stats}
+\end{table}
+% ------------------------------------------------
+\section{NLP Approaches}
+
+
+% ------------------------------------------------
+
+We evaluate four approaches, increasing in capacity. We report results for
+both a six-way label and a binary label (pants on fire/false/barely true
+vs.\ everything else).
+
+\paragraph{A1: TF-IDF + linear models.}
+Naive Bayes, linear SVM, and logistic regression using TF-IDF based on
+bigrams and unigrams, using scikit-learn. Because these are keyword models,
+this evaluates how much can be determined based only on surface-level
+evidence. We can also directly interpret the model weights to determine
+which words influence the label.
+
+\paragraph{A2: CNN and BiLSTM\@.}
+Based on GloVe, using both a CNN \cite{kim2014cnn} and a BiLSTM. Using a CNN
+like in the \textsc{liar} paper \cite{wang2017liar}, which achieved around
+27\% test accuracy, serves as a sanity check that recreates the text-only
+model from that paper. The BiLSTM incorporates information about the order
+of words.
+
+\paragraph{A3: Fine-tuned transformers.}
+Using the Hugging Face Transformers library, we use both RoBERTa-base
+\cite{liu2019roberta} and BERT-base \cite{devlin2019bert}. Label prediction
+is based on the \texttt{[CLS]} embedding. Model checkpoints are selected
+based on the best validation macro F1 score, and results are averaged across
+multiple random seeds because fine-tuning on only 10K samples can be
+unstable.
+
+\paragraph{A4: Metadata and hybrid models.}
+For each of A1--A3, we also train both a text + metadata model and a
+metadata-only model (context, subject, job, party, state, speaker, adjusted
+credit history). For BERT specifically, metadata can be incorporated both as
+text input to the model or by appending it to the \texttt{[CLS]} embedding.
+If the metadata-only model performs close to the text-only models, this
+suggests that the primary source of information is likely based on who is
+speaking rather than what they are saying.
+
+\paragraph{Probing the models' dependence.}
+Because high model performance can hide shortcut learning
+\cite{mccoy2019right}, we also:
+\begin{enumerate}
+  \item During testing, we mask both speaker and named entity information.
+  \item In addition to the official train/val/test split, we also use
+        subject-disjoint and speaker-disjoint splits.
+  \item Using both integrated gradients \cite{sundararajan2017ig} and LIME
+        \cite{ribeiro2016lime}, we identify which words are most important
+        for each label prediction and categorize them into cue words (such
+        as ``everybody'' or ``never''), topic words, and names.
+  \item We modify the text in ways that should reverse the predicted label
+        (e.g., replacing ``never'' with ``rarely'') and in ways that should
+        not (swapping speakers) to see if the prediction changes.
+\end{enumerate}
+
+% ------------------------------------------------
+\section{Evaluation Metrics}
+% ------------------------------------------------
+\setlength{\parindent}{10pt}
+
+We report accuracy, macro F1-score, and per-class precision and recall, with macro F1 as the primary metric because pants on fire has roughly half as many instances as the other five classes. Accuracy is included for comparison with prior work on \textsc{liar}, where the original text-only CNN reached about 27\% \cite{wang2017liar}. Let $y_i$ and $\hat{y}_i$ be the gold and predicted labels of statement $i$, $N$ the number of test statements, and $K$ the number of classes. For class $c$, let $\mathrm{TP}_c$, $\mathrm{FP}_c$, and $\mathrm{FN}_c$ be the true positives, false positives, and false negatives. Then
+\begin{align}
+\mathrm{Acc} &= \frac{1}{N}\sum_{i=1}^{N} \mathbf{1}[\hat{y}_i = y_i], \\
+P_c &= \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FP}_c}, \qquad
+R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FN}_c}, \\
+F1_c &= \frac{2 P_c R_c}{P_c + R_c}, \qquad
+\text{Macro-}F1 = \frac{1}{K}\sum_{c=1}^{K} F1_c.
+\end{align}
+Macro precision and macro recall are the means of $P_c$ and $R_c$ over classes.
+
+For the six-way task, we also report macro precision, macro recall, and a confusion matrix to examine which ratings models have difficulty distinguishing, particularly neighboring categories such as barely true, half true, and mostly true. Because the labels are ordered from 0 to 5, we also report mean absolute error and adjacent accuracy,
+\begin{align}
+\mathrm{MAE} &= \frac{1}{N}\sum_{i=1}^{N} |\hat{y}_i - y_i|, \\
+\mathrm{Adj} &= \frac{1}{N}\sum_{i=1}^{N} \mathbf{1}[\,|\hat{y}_i - y_i| \le 1\,].
+\end{align}
+
+For the binary task, pants on fire, false, and barely true form the negative category and the remaining labels form the positive category. We report accuracy, precision, recall, and F1, paying particular attention to negative-category recall because it reflects how effectively models identify potentially misleading statements,
+\begin{equation}
+R_{\mathrm{neg}} = \frac{\mathrm{TP}_{\mathrm{neg}}}{\mathrm{TP}_{\mathrm{neg}} + \mathrm{FN}_{\mathrm{neg}}},
+\end{equation}
+where $\mathrm{TP}_{\mathrm{neg}}$ counts negative-category statements predicted negative and $\mathrm{FN}_{\mathrm{neg}}$ counts those predicted positive.
+
+All models use the same training, validation, and test splits. Hyperparameters and checkpoints are selected using validation macro F1, and the test set is reserved for final evaluation. Neural models are reported as the mean and standard deviation across multiple random seeds, and differences between models are checked with a paired bootstrap test on the test set. Majority-class baselines on the test split give 20.8\% accuracy for the six-way task and 56.7\% for the binary task.
+
+To examine reliance on shortcuts, we compare text-only, metadata-only, and hybrid models using four measures. The masking drop and generalization gap are
+\begin{align}
+\Delta_{\mathrm{mask}} &= F1_{\mathrm{orig}} - F1_{\mathrm{masked}}, \\
+\Delta_{\mathrm{gen}} &= F1_{\mathrm{official}} - F1_{\mathrm{disjoint}},
+\end{align}
+where all $F1$ values are macro F1, the masked setting hides speaker and named entity information at test time, and the disjoint setting uses the subject-disjoint and speaker-disjoint splits. Attribution composition is the share of top-ranked integrated gradients and LIME tokens that are cue words, topic words, or names. The flip rate is
+\begin{equation}
+\mathrm{Flip} = \frac{1}{M}\sum_{j=1}^{M} \mathbf{1}[f(x_j') \ne f(x_j)],
+\end{equation}
+where $f$ is the model and $x_j'$ is an edited version of statement $x_j$ among $M$ edited statements. We expect the model to change its prediction for label-reversing edits but retain its prediction for label-preserving edits.
+
+% ------------------------------------------------
+\section{Results}
+%Anushka Nimbekar
+% ------------------------------------------------
+\setlength{\parindent}{10pt}
+
+Table~\ref{tab:main} and Figure~\ref{fig:main} compare all models on the official
+test split.
+
+\begin{table}[H]
+\centering
+\caption{Official \liar{} split. Macro-F1 is the primary metric. RoBERTa is the mean $\pm$ standard deviation over seeds 42, 43 and 44, the linear models are deterministic (seed 42).}
+\label{tab:main}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Model & Input & Selected & Val macro-F1 & Test macro-F1 & Test acc.\\
+\midrule
+Majority class & none & -- & 0.054 & 0.057 & 0.208\\
+TF-IDF + LinearSVC & statement & $C{=}0.3$ & 0.243 & 0.219 & 0.246\\
+TF-IDF + LogReg & statement & $C{=}3$, balanced & 0.266 & 0.251 & 0.251\\
+Metadata-only LogReg & metadata & $C{=}0.03$ & 0.274 & 0.248 & 0.255\\
+\textbf{RoBERTa (text only)} & statement & best epoch & 0.272 $\pm$ 0.009 & \textbf{0.279 $\pm$ 0.011} & 0.293 $\pm$ 0.002\\
+\midrule
+Metadata + credit$^\dagger$ & metadata + counts & $C{=}10$, balanced & 0.384 & 0.380 & 0.386\\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.82\linewidth, height=6.2cm,
+  xmin=0, xmax=0.42,
+  xlabel={Test macro-F1},
+  symbolic y coords={maj,svm,meta,lr,rob,leak},
+  ytick=data, y dir=reverse,
+  yticklabels={Majority,TF-IDF + SVM,Metadata-only,TF-IDF + LogReg,RoBERTa (text),Meta + credit (leaky)},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\footnotesize, /pgf/number format/.cd, fixed, precision=3},
+  bar width=9pt, enlarge y limits=0.12,
+  axis x line*=bottom, axis y line*=left,
+]
+\addplot[fill=blue!45, draw=blue!70!black] coordinates {
+  (0.057,maj) (0.219,svm) (0.248,meta) (0.251,lr) (0.279,rob)};
+\addplot[fill=gray!35, draw=gray!70!black, postaction={pattern=north east lines}] coordinates {
+  (0.380,leak)};
+\end{axis}
+\end{tikzpicture}
+\caption{Official test macro-F1. The grey bar uses label-leaking credit counts. The
+RoBERTa bar is the three-seed mean.}
+\label{fig:main}
+\end{figure}
+
+Based on the results, it can be seen that TF-IDF on the statement (0.251) and a model that never sees the statement (0.248) are almost the same. Where something was said and who said it predicts the historical rating almost as well as a bag of words. RoBERTa improves on both by about 0.03 macro-F1. 
+
+% ------------------------------------------------
+\section{Comparative Analysis: Why Some Models Perform Better}
+% Krish Bansal
+% ------------------------------------------------
+
+Table~\ref{tab:main} leaves us with three questions. Why does the contextual model
+beat the bag-of-words model? Why does a model that never reads the statement perform
+as well as one that does? And why does no model perform well? We address each one
+with evidence from our own experiments. 
+
+\paragraph{Context beats a bag of words.}
+RoBERTa outperforms TF-IDF by 0.028 macro-F1 and by 4.2 points of accuracy (29.3\%
+against 25.1\%). The difference is how each model sees a sentence. TF-IDF
+turns a statement into a sparse vector of weighted unigrams and bigrams, which means
+any single token can push the prediction around. RoBERTa reads every word in light of
+the full sentence, so changing one word shifts its representation far less. Our
+controlled edits make this visible (Table~\ref{tab:stability}). Changing ``percent''
+to ``\%'' should make no difference at all, yet it flips 27.2\% of TF-IDF predictions
+and only 5.1\% of RoBERTa predictions. Swapping ``Democrat'' and ``Republican'' tells
+the same story. RoBERTa changes 4.9\% of its predictions, no more than under the
+control, while TF-IDF changes 34.4\%. When a model's output moves under edits that
+carry no meaning, it is fitting individual words, and that costs it accuracy
+on statements it has not seen.
+
+\begin{table}[H]
+\centering
+\caption{Share of predictions that change after one controlled edit on the official
+test split. For RoBERTa we report the mean and standard deviation over three seeds.}
+\label{tab:stability}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrcc}
+\toprule
+Edit & $n$ & RoBERTa & TF-IDF\\
+\midrule
+percent $\rightarrow$ \% (control) & 125 & 0.051 $\pm$ 0.030 & 0.272\\
+Democrat(s) $\leftrightarrow$ Republican(s) & 61 & 0.049 $\pm$ 0.043 & 0.344\\
+Obama $\rightarrow$ Bush & 94 & 0.287 $\pm$ 0.018 & 0.436\\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+One caveat applies to the control. The TF-IDF tokenizer throws away the ``\%''
+character, so for TF-IDF this edit actually deletes the word ``percent'' instead of
+changing how it is written. It is therefore a true control only for RoBERTa, and the
+party swap gives the cleaner comparison.
+
+\paragraph{Where the gain comes from:}
+RoBERTa's advantage sits in the four middle labels. It leads on \emph{false} (0.345
+against 0.316 F1) and on \emph{barely-true} (0.249 against 0.237). The gap is wider on
+\emph{half-true}, where it scores 0.269 to TF-IDF's 0.210, and on \emph{mostly-true},
+where it scores 0.327 to 0.238. On the two extremes TF-IDF comes out slightly ahead,
+with 0.244 against 0.232 on \emph{pants-fire} and 0.258 against 0.251 on \emph{true}.
+One plausible reading is that the extremes carry telltale keywords. The heaviest
+TF-IDF weights for \emph{pants-fire} are names and topics such as ``obama'',
+``muslim'' and ``border''. 
+
+\paragraph{Why metadata alone matches the text models:}
+Most test statements, about 84\% of them, come from speakers who also appear in the
+training data, and a given speaker's statements tend to receive similar ratings.
+Knowing who said something is therefore a strong prior, and the metadata model makes
+good use of it. It achieves the best \emph{pants-fire} F1 of any model (0.275),
+helped by sources such as chain emails and blog posts that are informative in their
+own right. However, this advantage is based on having seen the speaker before. Once
+speakers are held out in 10-fold cross-validation, the metadata model drops 0.029
+macro-F1. TF-IDF drops 0.011, and RoBERTa only 0.004. Metadata matches text on the
+official split because that split reuses speakers, not because who speaks is as
+informative as what is said.
+
+\paragraph{Why the highest score is not the best model:}
+The metadata model with credit counts reaches 0.380, the highest score we report,
+but the number is misleading. The credit counts are label totals per speaker, and
+those totals include the labels of the speaker's own validation and test statements.
+When we evaluate on official test statements from speakers who never appear in
+training, the same model falls from 0.416 to 0.192 macro-F1 and ends up below every
+text model. What its score measures is leakage, not knowledge.
+
+\paragraph{Why RoBERTa is the most robust:}
+RoBERTa reads only the statement, it has no way to memorise the speaker
+field. Both speaker tests reflect this. It loses just 0.004 macro-F1 when folds keep
+speakers disjoint, and on the official test split it scores 0.279 on seen speakers
+and 0.264 on unseen ones. That is the smallest gap of any model, compared with a fall
+from 0.258 to 0.195 for TF-IDF. None of this makes RoBERTa free of shortcuts.
+Replacing the name ``Obama'' changes 28.7\% of its predictions, and almost always
+toward a truer label. The shortcut it still relies on is \emph{who is mentioned}
+rather than \emph{who is speaking}.
+
+\paragraph{Why the linear SVM trails logistic regression:}
+With the same features, TF-IDF with a LinearSVC scores 0.219, well behind the 0.251
+of logistic regression. Validation selected class weighting for logistic regression
+but not for the SVM, and as a result the SVM seldom predicts the minority classes.
+Its recall is 0.061 on \emph{barely-true} and 0.120 on \emph{pants-fire}, compared
+with 0.229 and 0.293 for logistic regression. Since macro-F1 gives every class equal
+weight, neglecting the minority classes accounts for most of the gap.
+
+\paragraph{Why no model does well:}
+The best model reaches 0.279 macro-F1 and 29.3\% accuracy, which is close to the
+27\% accuracy reported for the text only CNN of \cite{wang2017liar}. Part of the
+problem is the task itself. Statements average roughly 18 tokens, and a PolitiFact
+rating rests on evidence outside the statement, such as the editor's justification,
+which the released data does not include. The models have not learned the ordinal
+structure of the labels either. Neighbouring labels differ only by degree, yet fewer
+than half of RoBERTa's errors (47\%) fall on an adjacent label. A text classifier
+trained on \liar{} can learn which kinds of statements tend to be rated false, but it
+cannot check whether a claim is actually true.
+
+
+  % ------------------------------------------------
+  \section{Findings}
+  % Omarfahdi Abed
+  % ------------------------------------------------
+
+  Beyond the model comparison, our shortcut tests produced three findings that the
+  proposal did not anticipate. Table~\ref{tab:shortcuts} collects every test in one
+  place; for each row, a smaller number means the model depends less on that factor.
+
+  \begin{table}[H]
+  \centering
+  \caption{Summary of shortcut tests (official test split unless noted). Drops are in
+  macro-F1; flip rates are the share of predictions that change. RoBERTa is the mean
+  over three seeds. ``--'': not applicable, since the metadata model never reads the
+  statement.}
+  \label{tab:shortcuts}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{llccc}
+  \toprule
+  Test & Measure & Metadata & TF-IDF & RoBERTa\\
+  \midrule
+  Speaker-disjoint folds (10-fold CV) & F1 drop & 0.029 & 0.011 & \textbf{0.004}\\
+  Unseen vs.\ seen speakers & F1 drop & 0.045 & 0.063 & \textbf{0.015}\\
+  Named entities masked & F1 drop & -- & \textbf{0.016} & 0.040\\
+  Named entities masked & flip rate & -- & 0.258 & \textbf{0.234}\\
+  Obama $\rightarrow$ Bush & flip rate & -- & 0.436 & \textbf{0.287}\\
+  Democrat(s) $\leftrightarrow$ Republican(s) & flip rate & -- & 0.344 & \textbf{0.049}\\
+  Leading ``Says'' removed & flip rate & -- & \textbf{0.143} & 0.148\\
+  \bottomrule
+  \end{tabular}%
+  }
+  \end{table}
+
+  \paragraph{The shortcut moves from who speaks to who is mentioned.}
+  Reading only the statement removes most of the speaker effect: RoBERTa loses 0.004
+  macro-F1 on speaker-disjoint folds and 0.015 on unseen speakers, the smallest drops
+  of any model. It does not remove the reliance on names. We replaced every named
+  entity in the test statements with its type (for example \texttt{[PERSON]}) using
+  spaCy's \texttt{en\_core\_web\_sm} tagger, which changed 1{,}005 of the 1{,}283
+  statements; the most common masked types were people (606 spans), places (477) and
+  organisations (376). With the models frozen, masking lowers RoBERTa from 0.279 to
+  0.239 macro-F1. That drop of $0.040 \pm 0.006$ is 2.5 times TF-IDF's (0.016) and ten
+  times RoBERTa's own speaker-disjoint drop. On the 1{,}005 changed statements alone
+  the drop is 0.047. The loss is concentrated in two classes: F1 falls by 0.104 on \emph{pants-fire} and 0.096 on
+  \emph{barely-true}, but by at most 0.020 on the other four classes. The contextual
+  model, in other words, has learned which people and places tend to appear in the
+  harshly rated claims. Two caveats limit this reading. The placeholders never appear
+  in training, so part of the drop may come from unfamiliar input; and we did not run
+  a control that masks random words, so we cannot separate lost entity information
+  from damaged text.
+
+  \paragraph{Name effects are consistent in direction but not per statement.}
+  When ``Obama'' is replaced by ``Bush'', 80 of RoBERTa's 81 flips (99\%, pooled over
+  three seeds) move toward a truer label, and 79\% move by exactly one step. Replacing
+  the name with ``the president'' gives the same picture (82\% truer). TF-IDF also
+  moves toward truer labels (88\%), but only 22\% of its flips are one step, so its
+  predictions jump further. This direction matches the data: ``obama'' is among the
+  heaviest TF-IDF features for \emph{pants-fire}. Yet the individual flips are not
+  stable across seeds. Of the 94 statements that mention Obama, 56 flip for at least
+  one RoBERTa seed but only 5 flip for all three. The association is therefore a
+  property of the training data that every seed learns, while \emph{which} statements
+  it tips over depends on the random seed. A word-importance explanation taken from a
+  single trained model, as the proposal planned with LIME and integrated gradients,
+  would be unreliable for individual statements.
+
+  \paragraph{The editor's framing carries signal.}
+  Many \liar{} statements are PolitiFact paraphrases that begin with ``Says'' rather
+  than a direct quote; 286 of the 1{,}283 test statements (22\%) do. Deleting that one
+  word leaves the claim unchanged, yet it changes 14.8\% of RoBERTa's and 14.3\% of
+  TF-IDF's predictions. For RoBERTa that is about three times its control flip rate
+  (5.1\%). Part of what both models learn is therefore the house style of the
+  fact-checker's summary, not only the words of the speaker, which a deployed system
+  reading raw quotes would never see.
+
+  \paragraph{What this means for evaluation.}
+  A speaker-disjoint split, the usual robustness check for \liar{}, would have rated
+  text-only RoBERTa as nearly shortcut-free. Entity masking and single-name edits
+  show that it is not. Evaluations of misinformation classifiers should test what a
+  statement \emph{mentions} and how it is \emph{phrased}, not only who said it.
+
+% ------------------------------------------------
+\section{Limitations}
+% Anushka Nimbekar
+% ------------------------------------------------
+Our project had a few limitations that are worth addressing. First, RoBERTa was only averaged over three seeds, the linear models were single deterministic runs, and we didn't compute confidence intervals for the probe results, so some of the smaller differences could be noise. Additionally, the scope of our data is narrow. LIAR is small, the statements are short, and all of it is English U.S. politics from a fixed time frame. Because of all this, this project is for research only.
+
+% ------------------------------------------------
+\section{Conclusion}
+% Anushka Nimbekar
+% ------------------------------------------------
+Our main question was can AI detect misinformation without relying on keywords. Through our testing and research, we can conclude that the answer is "partly". Our best model was Fine-tuned RoBERTa, as it had 0.279 macro-F1 and 29.3\% accuracy. This beats the TF-IDF baselines and almost matches the 27\% accuracy from the original LIAR paper, however, it is still generally low. On our shortcut test on the official split, a model that only saw metadeta did almost as well as a model that reads the statement - but that mostly happened because the same speakers showed up in both training and test. Once we held speakers out, the metadata model dropped the most and RoBERTa barely changed. Entity masking and name swaps showed that RoBERTa was not shortcut free though. It shifted the importance from who was speaking to who was mentioned. For example, replacing "Obama" with "Bush" flipped 28.7\% of its predictions to pretty much always a truer label. Both of the models also picked up on PolitiFact's own writing style. For example, the leading word "Says". Overall, just because a model gets a decent score on LIAR doesn't mean it understands whether a model is true. When evaluating a misinformation classifier, what a statement mentions and how it is phrased should be tested, rather than only testing who said it. 
+
+% ------------------------------------------------
+\section{References}
+\renewcommand{\bibsection}{}
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{software}
+
+
+\end{document}

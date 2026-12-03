@@ -1,4 +1,4 @@
-"""Controlled lexical / cue-word probes. Owner: Krish (moved from Ishaan, 2026-11-27).
+"""Controlled lexical / cue-word probes.
 
 Each probe applies ONE controlled edit to every statement it matches and compares the model's
 prediction before and after. Reported per probe and model:
@@ -100,13 +100,13 @@ def run_probes(df: pd.DataFrame, models: dict, out_dir: Path) -> dict:
     return summary
 
 
-# Anushka's recorded selection (docs/EXPERIMENT_LOG.md, 3fac894). Re-running her grid search is
+# The recorded selection (docs/EXPERIMENT_LOG.md, 3fac894). Re-running the grid search is
 # not reproducible across environments: C=3 and C=10 are a near-tie on validation macro-F1.
 TFIDF_SELECTED = {"C": 3.0, "class_weight": "balanced"}
 
 
 def _tfidf_model(data_dir: Path):
-    """Refit Anushka's selected tfidf_logreg on train with her committed baselines.py."""
+    """Refit the selected tfidf_logreg on train with the committed baselines.py."""
     from liar_shortcut_audit.baselines import build_model, load_config
     from liar_shortcut_audit.data import load_liar_split
 

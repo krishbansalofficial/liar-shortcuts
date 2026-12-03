@@ -1,4 +1,4 @@
-"""LIAR data ingestion, validation and split audit. Owner: Anushka.
+"""LIAR data ingestion, validation and split audit.
 
 Source: original author release, LIAR v1.0 (2017-04-23),
 https://www.cs.ucsb.edu/~william/data/liar_dataset.zip (Wang, ACL 2017).

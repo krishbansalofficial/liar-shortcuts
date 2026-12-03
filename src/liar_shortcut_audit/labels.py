@@ -1,4 +1,4 @@
-"""Canonical LIAR labels. Owner: Anushka.
+"""Canonical LIAR labels.
 
 The six strings below are the exact raw values found in column 2 of the original
 LIAR v1.0 TSV release (train/valid/test). The order is fixed from least to most

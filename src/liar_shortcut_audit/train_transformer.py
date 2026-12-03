@@ -1,4 +1,4 @@
-"""RoBERTa text-only fine-tuning entry point. Owner: Krish.
+"""RoBERTa text-only fine-tuning entry point.
 
 Trains on the official train split, selects the checkpoint by validation macro-F1,
 and writes a model bundle (see docs/INTERFACES.md, "Model bundle"). Test labels are
